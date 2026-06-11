@@ -6,112 +6,107 @@
 #    By: yourlogin <yourlogin@student.42.fr>         +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/06/11 17:20:00 by yourlogin         #+#    #+#              #
-#    Updated: 2026/06/11 18:20:00 by yourlogin         ###   ########.fr        #
+#    Updated: 2026/06/11 18:30:00 by yourlogin         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
-NAME			= inception
-
 COMPOSE_FILE	= srcs/docker-compose.yml
 
-# --------------------------------------------------------------------------
-# Compose command selection
-# Try legacy "docker-compose" (standalone) first if present in PATH,
-# otherwise fall back to the modern plugin "docker compose".
-# You can always override from CLI:  make DOCKER_COMPOSE="docker-compose -f ..."
-# --------------------------------------------------------------------------
-ifeq ($(shell command -v docker-compose >/dev/null 2>&1 && echo y),y)
-	DOCKER_COMPOSE = docker-compose -f $(COMPOSE_FILE)
-else
-	DOCKER_COMPOSE = docker compose -f $(COMPOSE_FILE)
-endif
-
-# --------------------------------------------------------------------------
-# CRITICAL 42-SPECIFIC GUARD
+# ------------------------------------------------------------------
+# Compose frontend selection + mandatory early check for 42 VM usage
 #
-# This project is built and run with Docker on the **Mac host** (Docker Desktop).
-#
-# At 42, the folder is usually shared with the school VM under paths like:
-#     /media/share/<project>
-#     /goinfre/<user>/<project>
-#     etc.
-#
-# When a student does this on the VM:
+# The project must be built on the Mac host (Docker Desktop).
+# When people cd to the shared folder inside the 42 VM and run make:
 #     hasaliho@hasaliho:/media/share$ make
-#
-# ...the VM has no "docker" binary, leading to the dreaded:
+# they get:
 #     make: docker: No such file or directory
-#     make: *** [Makefile:xx: build] Error 127
+#     make: *** [Makefile:22: build] Error 127
 #
-# We protect against that with TWO layers:
-#   1. Parse-time check using $(shell) + $(error)  → stops make very early.
-#   2. Per-recipe runtime check via $(REQUIRE_DOCKER) macro.
+# We detect upfront (at Makefile parse time) whether we have a working
+# docker-compose frontend on *this* machine.
 #
-# If either triggers, we print a clear message instead of letting the shell
-# try to execute a non-existent "docker" command.
-# --------------------------------------------------------------------------
+# If we don't (normal case on the VM), we abort with $(error) immediately,
+# before make even tries to run any recipe lines. This prevents the shell
+# from ever seeing "docker ..." and producing the ugly error above.
+# ------------------------------------------------------------------
 
-# Parse-time hard stop (best case)
-ifeq ($(shell command -v docker >/dev/null 2>&1 && echo y),)
-$(error Docker CLI not found in PATH. \
-You appear to be on a 42 VM (e.g. hasaliho@...:/media/share). \
-Docker runs only on your Mac via Docker Desktop. \
-Run 'make' from a terminal on the Mac host instead.)
+# 1. Can we use legacy standalone docker-compose?
+ifeq ($(shell command -v docker-compose >/dev/null 2>&1 && echo yes),yes)
+	DOCKER_COMPOSE = docker-compose -f $(COMPOSE_FILE)
+	COMPOSE_FRONTEND = docker-compose
+else
+# 2. Can we use the modern "docker compose" plugin? (requires the docker CLI)
+ifeq ($(shell command -v docker >/dev/null 2>&1 && echo yes),yes)
+	DOCKER_COMPOSE = docker compose -f $(COMPOSE_FILE)
+	COMPOSE_FRONTEND = docker
+else
+# 3. Nothing available -> we will force a parse error below
+	DOCKER_COMPOSE = false
+	COMPOSE_FRONTEND = none
+endif
 endif
 
-# Runtime guard used at the start of every recipe that needs Docker
-define REQUIRE_DOCKER
-	@command -v docker >/dev/null 2>&1 || { \
+# Hard stop at parse time if no usable frontend was found.
+# This is the important line that replaces "Error 127" with a clear message.
+ifeq ($(COMPOSE_FRONTEND),none)
+$(error No docker or docker-compose command found in PATH. \
+You are probably running this inside the 42 VM (e.g. hasaliho@hasaliho:/media/share). \
+Docker Desktop only exists on your Mac host. Run 'make' from a terminal on the Mac \
+(where Docker Desktop is started) instead of inside the VM mount point.)
+endif
+
+# Optional runtime safety net (defense in depth) for every recipe.
+# If for some reason the parse check was bypassed, this will still catch it.
+define CHECK_DOCKER
+	@command -v $(COMPOSE_FRONTEND) >/dev/null 2>&1 || { \
 		echo >&2 ""; \
-		echo >&2 "Error: 'docker' command not found in PATH."; \
+		echo >&2 "Error: '$(COMPOSE_FRONTEND)' not found in PATH."; \
 		echo >&2 ""; \
-		echo >&2 "You are probably inside the 42 VM (e.g. hasaliho@hasaliho:/media/share)."; \
-		echo >&2 "Docker Desktop (and the 'docker' CLI) only exist on the Mac host."; \
-		echo >&2 ""; \
-		echo >&2 "Fix: open a terminal on your Mac (where Docker Desktop is running)"; \
-		echo >&2 "     and run 'make' from the project directory there."; \
+		echo >&2 "You appear to be on the 42 VM (e.g. /media/share)."; \
+		echo >&2 "Run 'make' on the Mac host where Docker Desktop is installed."; \
 		echo >&2 ""; \
 		exit 1; \
 	}
 endef
 
-# ---------------------------
-# Standard targets
-# ---------------------------
+# -----------------
+# Targets
+# -----------------
 all: build up
 
 build:
-	$(REQUIRE_DOCKER)
+	$(CHECK_DOCKER)
 	$(DOCKER_COMPOSE) build
 
 up:
-	$(REQUIRE_DOCKER)
+	$(CHECK_DOCKER)
 	$(DOCKER_COMPOSE) up -d
 
 down:
-	$(REQUIRE_DOCKER)
+	$(CHECK_DOCKER)
 	$(DOCKER_COMPOSE) down
 
 stop:
-	$(REQUIRE_DOCKER)
+	$(CHECK_DOCKER)
 	$(DOCKER_COMPOSE) stop
 
 start:
-	$(REQUIRE_DOCKER)
+	$(CHECK_DOCKER)
 	$(DOCKER_COMPOSE) start
 
 restart: stop start
 
 logs:
-	$(REQUIRE_DOCKER)
+	$(CHECK_DOCKER)
 	$(DOCKER_COMPOSE) logs -f
 
-clean: down
-	@echo "Down with volumes/orphans done (if docker was present)."
+clean:
+	$(CHECK_DOCKER)
+	$(DOCKER_COMPOSE) down -v --remove-orphans || true
 
 fclean: clean
 	@command -v docker >/dev/null 2>&1 && docker system prune -af --volumes 2>/dev/null || true
-	@echo "Docker prune completed (if docker CLI was available on this machine)."
+	@echo "Pruned unused Docker objects (if the docker CLI is present)."
 
 re: fclean all
 
