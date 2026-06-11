@@ -1,0 +1,12 @@
+# Do not copy repo internals or secrets into the wordpress image
+.git
+.gitignore
+Dockerfile
+.dockerignore
+secrets/
+*.env
+.vscode/
+node_modules/
+*.log
+dist/
+build/

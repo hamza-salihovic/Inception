@@ -1,0 +1,8 @@
+# Do not copy build or git files into image
+.git
+.gitignore
+Dockerfile
+.dockerignore
+secrets/
+*.env
+.vscode/

@@ -1,0 +1,10 @@
+# Do not copy repo internals or build files to nginx image
+.git
+.gitignore
+Dockerfile
+.dockerignore
+secrets/
+*.env
+.vscode/
+*.log
+node_modules/
