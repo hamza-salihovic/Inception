@@ -42,10 +42,17 @@ echo "[wordpress] Ensuring ownership..."
 chown -R www-data:www-data "$WP_DIR"
 
 if [ ! -f "$WP_DIR/wp-config.php" ]; then
-  echo "[wordpress] Downloading WordPress..."
-  wp core download --path="$WP_DIR" --allow-root
+  # On restarts the volume still has the downloaded WordPress tree,
+  # so "wp core download" will complain "files seem already present".
+  # We only run download if the core sample file is missing.
+  if [ ! -f "$WP_DIR/wp-config-sample.php" ]; then
+    echo "[wordpress] Downloading WordPress..."
+    wp core download --path="$WP_DIR" --allow-root
+  else
+    echo "[wordpress] WordPress core already downloaded (on volume), skipping download."
+  fi
 
-  echo "[wordpress] Creating wp-config.php..."
+  echo "[wordpress] Creating wp-config.php (using --skip-check to avoid race with MariaDB grant timing)..."
   wp config create \
     --path="$WP_DIR" \
     --dbname="$SQL_DATABASE" \
@@ -53,9 +60,28 @@ if [ ! -f "$WP_DIR/wp-config.php" ]; then
     --dbpass="$DB_PASS" \
     --dbhost="$SQL_HOST" \
     --dbcharset="utf8mb4" \
+    --skip-check \
     --allow-root
 
-  echo "[wordpress] Installing WordPress core..."
+  # Wait until the MariaDB container has finished its init script
+  # (CREATE USER ...@'%' + GRANT) and actually accepts our app user
+  # from the WordPress container's IP. This is the real fix for the
+  # "Error: Database connection error (1130) Host '...' is not allowed to connect"
+  # that appears exactly once, on the very first startup.
+  echo "[wordpress] Waiting for MariaDB to accept connections as ${SQL_USER}@% ..."
+  for i in $(seq 1 90); do
+    if wp db check --path="$WP_DIR" --allow-root > /dev/null 2>&1; then
+      echo "[wordpress] Database connection test succeeded (attempt $i)."
+      break
+    fi
+    sleep 2
+    if [ "$i" -eq 90 ]; then
+      echo "[wordpress] WARNING: still cannot reach database after many attempts."
+      # Do not exit — let the healthcheck keep failing until setup can finish.
+    fi
+  done
+
+  echo "[wordpress] Installing WordPress core (this will talk to MariaDB)..."
   wp core install \
     --path="$WP_DIR" \
     --url="https://$DOMAIN" \
@@ -80,7 +106,7 @@ if [ ! -f "$WP_DIR/wp-config.php" ]; then
   echo "[wordpress] Basic hardening and settings..."
   wp option update blogdescription "Born to code - 42 Inception" --allow-root --path="$WP_DIR" || true
 
-  # Set correct file permissions
+  # Hardening
   find "$WP_DIR" -type d -exec chmod 755 {} \;
   find "$WP_DIR" -type f -exec chmod 644 {} \;
   chown -R www-data:www-data "$WP_DIR"

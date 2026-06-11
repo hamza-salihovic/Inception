@@ -1,4 +1,4 @@
-version: '3.8'
+# version removed (obsolete in modern docker compose)
 
 services:
   mariadb:
@@ -37,6 +37,8 @@ services:
       - .env
     ports:
       - "443:443"
+    # Make sure nginx only starts after WordPress has finished its first-time setup
+    # (i.e. wp-config.php created and php-fpm pool ready).
     volumes:
       - wordpress_data:/var/www/html:ro
     depends_on:
@@ -74,11 +76,20 @@ services:
         condition: service_healthy
     networks:
       - inception
+    # Healthcheck for the WordPress + php-fpm container.
+    # - php-fpm does NOT speak HTTP on 9000 (it is FastCGI).
+    # - "php-fpm7.4 -t" validates that the pool config (www.conf) is syntactically correct.
+    # - We also require that /var/www/html/wp-config.php exists.
+    #   This file is only created by tools/setup.sh after the full first-time WP install.
+    # - We give a generous start_period because the first run does:
+    #     wp core download (network) + wp config create + wp core install (talks to mariadb)
+    #   This can easily take 30-90s on a 42 shared folder.
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/status"]
+      test: ["CMD-SHELL", "php-fpm7.4 -t && test -f /var/www/html/wp-config.php"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 12
+      start_period: 120s
 
 volumes:
   mariadb_data:

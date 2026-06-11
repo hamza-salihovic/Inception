@@ -6,108 +6,123 @@
 #    By: yourlogin <yourlogin@student.42.fr>         +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/06/11 17:20:00 by yourlogin         #+#    #+#              #
-#    Updated: 2026/06/11 18:30:00 by yourlogin         ###   ########.fr        #
+#    Updated: 2026/06/11 20:50:00 by yourlogin         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
-COMPOSE_FILE	= srcs/docker-compose.yml
+# Run on the Debian VM after installing Docker on the VM.
+# The directory containing this Makefile is the project root (must contain secrets/ + srcs/).
 
-# ------------------------------------------------------------------
-# Compose frontend selection + mandatory early check for 42 VM usage
-#
-# The project must be built on the Mac host (Docker Desktop).
-# When people cd to the shared folder inside the 42 VM and run make:
-#     hasaliho@hasaliho:/media/share$ make
-# they get:
-#     make: docker: No such file or directory
-#     make: *** [Makefile:22: build] Error 127
-#
-# We detect upfront (at Makefile parse time) whether we have a working
-# docker-compose frontend on *this* machine.
-#
-# If we don't (normal case on the VM), we abort with $(error) immediately,
-# before make even tries to run any recipe lines. This prevents the shell
-# from ever seeing "docker ..." and producing the ugly error above.
-# ------------------------------------------------------------------
+DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 
-# 1. Can we use legacy standalone docker-compose?
+COMPOSE_FILE := $(DIR)/srcs/docker-compose.yml
+SECRETS_DIR  := $(DIR)/secrets
+
+SECRET_DB_ROOT  := $(SECRETS_DIR)/db_root_password.txt
+SECRET_DB_USER  := $(SECRETS_DIR)/ftp_password.txt
+SECRET_WP_ADMIN := $(SECRETS_DIR)/credentials.txt
+
+REQUIRED_SECRETS := $(SECRET_DB_ROOT) $(SECRET_DB_USER) $(SECRET_WP_ADMIN)
+
+# Modern docker compose plugin (preferred) or legacy binary.
 ifeq ($(shell command -v docker-compose >/dev/null 2>&1 && echo yes),yes)
-	DOCKER_COMPOSE = docker-compose -f $(COMPOSE_FILE)
-	COMPOSE_FRONTEND = docker-compose
+	DOCKER_COMPOSE   := docker-compose -f "$(COMPOSE_FILE)"
+	COMPOSE_FRONTEND := docker-compose
 else
-# 2. Can we use the modern "docker compose" plugin? (requires the docker CLI)
-ifeq ($(shell command -v docker >/dev/null 2>&1 && echo yes),yes)
-	DOCKER_COMPOSE = docker compose -f $(COMPOSE_FILE)
-	COMPOSE_FRONTEND = docker
-else
-# 3. Nothing available -> we will force a parse error below
-	DOCKER_COMPOSE = false
-	COMPOSE_FRONTEND = none
-endif
+	DOCKER_COMPOSE   := docker compose -f "$(COMPOSE_FILE)"
+	COMPOSE_FRONTEND := docker
 endif
 
-# Hard stop at parse time if no usable frontend was found.
-# This is the important line that replaces "Error 127" with a clear message.
-ifeq ($(COMPOSE_FRONTEND),none)
-$(error No docker or docker-compose command found in PATH. \
-You are probably running this inside the 42 VM (e.g. hasaliho@hasaliho:/media/share). \
-Docker Desktop only exists on your Mac host. Run 'make' from a terminal on the Mac \
-(where Docker Desktop is started) instead of inside the VM mount point.)
-endif
-
-# Optional runtime safety net (defense in depth) for every recipe.
-# If for some reason the parse check was bypassed, this will still catch it.
-define CHECK_DOCKER
-	@command -v $(COMPOSE_FRONTEND) >/dev/null 2>&1 || { \
+define REQUIRE_DOCKER
+	@if ! command -v $(COMPOSE_FRONTEND) >/dev/null 2>&1; then \
 		echo >&2 ""; \
-		echo >&2 "Error: '$(COMPOSE_FRONTEND)' not found in PATH."; \
-		echo >&2 ""; \
-		echo >&2 "You appear to be on the 42 VM (e.g. /media/share)."; \
-		echo >&2 "Run 'make' on the Mac host where Docker Desktop is installed."; \
+		echo >&2 "ERROR: '$(COMPOSE_FRONTEND)' not found in PATH on the VM."; \
+		echo >&2 "Install Docker + Compose on this Debian VM, add yourself to the docker group, then:"; \
+		echo >&2 "    newgrp docker"; \
+		echo >&2 "Then retry."; \
 		echo >&2 ""; \
 		exit 1; \
-	}
+	fi
 endef
 
-# -----------------
-# Targets
-# -----------------
+define CHECK_SECRETS
+	@echo "==> Checking secrets"
+	@echo "    cwd                     : $$(pwd)"
+	@echo "    project root (DIR)      : $(DIR)"
+	@echo "    SECRETS_DIR             : $(SECRETS_DIR)"
+	@echo ""
+	@ls -la "$(SECRETS_DIR)" 2>&1 | cat || true
+	@echo ""
+	@MISSING=0; \
+	for f in $(REQUIRED_SECRETS); do \
+		if [ ! -f "$$f" ]; then \
+			echo >&2 "ERROR: Missing secret: $$f"; MISSING=1; \
+		elif [ ! -s "$$f" ]; then \
+			echo >&2 "ERROR: Secret empty: $$f"; MISSING=1; \
+		elif [ ! -r "$$f" ]; then \
+			echo >&2 "ERROR: Secret unreadable by current user: $$f (check 755/644 on VM share)"; MISSING=1; \
+		else \
+			echo "    OK : $$f"; \
+		fi; \
+	done; \
+	if [ $$MISSING -eq 1 ]; then \
+		echo >&2 ""; \
+		echo >&2 "Fix command (run on the VM in the directory with the Makefile):"; \
+		echo >&2 "    sudo chmod 755 \"$(SECRETS_DIR)\""; \
+		echo >&2 "    sudo chmod 644 \"$(SECRETS_DIR)\"/*.txt"; \
+		echo >&2 "    make"; \
+		echo >&2 ""; \
+		exit 1; \
+	fi
+endef
+
 all: build up
 
 build:
-	$(CHECK_DOCKER)
+	$(REQUIRE_DOCKER)
+	$(CHECK_SECRETS)
 	$(DOCKER_COMPOSE) build
 
 up:
-	$(CHECK_DOCKER)
+	$(REQUIRE_DOCKER)
+	$(CHECK_SECRETS)
 	$(DOCKER_COMPOSE) up -d
 
 down:
-	$(CHECK_DOCKER)
+	$(REQUIRE_DOCKER)
 	$(DOCKER_COMPOSE) down
 
 stop:
-	$(CHECK_DOCKER)
+	$(REQUIRE_DOCKER)
 	$(DOCKER_COMPOSE) stop
 
 start:
-	$(CHECK_DOCKER)
+	$(REQUIRE_DOCKER)
 	$(DOCKER_COMPOSE) start
 
 restart: stop start
 
 logs:
-	$(CHECK_DOCKER)
+	$(REQUIRE_DOCKER)
 	$(DOCKER_COMPOSE) logs -f
 
 clean:
-	$(CHECK_DOCKER)
+	$(REQUIRE_DOCKER)
 	$(DOCKER_COMPOSE) down -v --remove-orphans || true
 
 fclean: clean
 	@command -v docker >/dev/null 2>&1 && docker system prune -af --volumes 2>/dev/null || true
-	@echo "Pruned unused Docker objects (if the docker CLI is present)."
+	@echo "Pruned unused Docker objects."
 
 re: fclean all
 
-.PHONY: all build up down stop start restart logs clean fclean re
+info:
+	@echo "=== VM debug ==="
+	@echo "cwd  : $$(pwd)"
+	@echo "DIR  : $(DIR)"
+	@echo "SECRETS_DIR : $(SECRETS_DIR)"
+	@ls -ld "$(SECRETS_DIR)" 2>/dev/null && ls -l "$(SECRETS_DIR)" 2>/dev/null || echo "secrets dir problem"
+	@command -v docker >/dev/null 2>&1 && docker --version || echo "no docker"
+	@command -v $(COMPOSE_FRONTEND) >/dev/null 2>&1 && echo "compose: yes" || echo "compose: no"
+
+.PHONY: all build up down stop start restart logs clean fclean re info
