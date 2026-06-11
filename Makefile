@@ -6,7 +6,7 @@
 #    By: yourlogin <yourlogin@student.42.fr>         +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/06/11 17:20:00 by yourlogin         #+#    #+#              #
-#    Updated: 2026/06/11 17:20:00 by yourlogin         ###   ########.fr        #
+#    Updated: 2026/06/11 18:00:00 by yourlogin         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -14,7 +14,19 @@ NAME			= inception
 
 COMPOSE_FILE	= srcs/docker-compose.yml
 
-DOCKER_COMPOSE	= docker compose -f $(COMPOSE_FILE)
+# Prefer legacy docker-compose (python) if available, otherwise use docker compose (plugin)
+ifeq ($(shell command -v docker-compose >/dev/null 2>&1 && echo y),y)
+	DOCKER_COMPOSE = docker-compose -f $(COMPOSE_FILE)
+else
+	DOCKER_COMPOSE = docker compose -f $(COMPOSE_FILE)
+endif
+
+# Detect docker command (important for 42 VM setups where Docker lives on the host Mac)
+ifeq ($(shell command -v docker >/dev/null 2>&1 && echo y),)
+$(error Docker command not found in PATH. \
+Run 'make' on the machine that has Docker installed (usually your Mac host with Docker Desktop). \
+If you are inside the school VM at /media/share, 'make' must be executed from the host side.)
+endif
 
 all: build up
 
