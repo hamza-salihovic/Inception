@@ -9,9 +9,9 @@ RUN apt-get update && apt-get install -y \
     && chown -R mysql:mysql /run/mysqld /var/lib/mysql
 
 COPY conf/ /etc/mysql/mariadb.conf.d/
-COPY tools/ /docker-entrypoint-initdb.d/
+COPY tools/setup.sh /usr/local/bin/mariadb-setup.sh
 
-RUN chmod +x /docker-entrypoint-initdb.d/*.sh
+RUN chmod +x /usr/local/bin/mariadb-setup.sh
 
 EXPOSE 3306
 
@@ -21,4 +21,4 @@ HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
   CMD mysqladmin ping -h 127.0.0.1 --silent || exit 1
 
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["mysqld", "--user=mysql", "--console"]
+CMD ["/usr/local/bin/mariadb-setup.sh"]

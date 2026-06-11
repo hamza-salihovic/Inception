@@ -23,55 +23,48 @@ fi
 SQL_DATABASE=${SQL_DATABASE:-wordpress_db}
 SQL_USER=${SQL_USER:-wp_db_user}
 
+echo "[MariaDB] Ensuring database and users (idempotent on every start)..."
+
+# Always guarantee the data directory exists (this only runs the expensive init on truly first creation)
 if [ ! -d "/var/lib/mysql/mysql" ]; then
-  echo "[MariaDB] Initializing data directory..."
+  echo "[MariaDB] Initializing data directory (first creation)..."
   mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db > /dev/null
+fi
 
-  # Start temporary server for initialization
-  echo "[MariaDB] Starting temporary server for setup..."
-  mysqld --user=mysql --skip-networking --socket=/tmp/mysql.sock &
-  pid="$!"
+# Always start a temporary local server so we can repair/reset the application user and grants.
+# This makes the whole thing safe on normal restarts (when volume already exists).
+echo "[MariaDB] Starting temporary server to ensure grants..."
+mysqld --user=mysql --skip-networking --socket=/tmp/mysql.sock &
+pid="$!"
 
-  # Wait for server
-  for i in $(seq 1 30); do
-    if mysqladmin --socket=/tmp/mysql.sock ping --silent; then
-      break
-    fi
-    sleep 1
-  done
+for i in $(seq 1 30); do
+  if mysqladmin --socket=/tmp/mysql.sock ping --silent; then
+    break
+  fi
+  sleep 1
+done
 
-  echo "[MariaDB] Setting root password and creating database/user..."
-  mysql --socket=/tmp/mysql.sock <<-EOSQL
-    -- Remove anonymous users
-    DELETE FROM mysql.user WHERE User='';
-    -- Disallow root login remotely
-    DELETE FROM mysql.user WHERE User='root' AND Host NOT IN ('localhost', '127.0.0.1', '::1');
-    -- Drop test database
-    DROP DATABASE IF EXISTS test;
-    DELETE FROM mysql.db WHERE Db='test' OR Db='test\\_%';
+echo "[MariaDB] Repairing root password + ensuring ${SQL_USER}@% can connect (password comes from secret)..."
+mysql --socket=/tmp/mysql.sock <<-EOSQL
+  ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASS}';
+  FLUSH PRIVILEGES;
 
-    -- Set root password
-    ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASS}';
-    FLUSH PRIVILEGES;
+  CREATE DATABASE IF NOT EXISTS \`${SQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-    -- Create database
-    CREATE DATABASE IF NOT EXISTS \`${SQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+  -- The critical part: (re)create the app user for any host that can reach us from the Docker network.
+  CREATE USER IF NOT EXISTS '${SQL_USER}'@'%' IDENTIFIED BY '${DB_USER_PASS}';
+  ALTER USER '${SQL_USER}'@'%' IDENTIFIED BY '${DB_USER_PASS}';
+  GRANT ALL PRIVILEGES ON \`${SQL_DATABASE}\`.* TO '${SQL_USER}'@'%';
 
-    -- Create application user
-    CREATE USER IF NOT EXISTS '${SQL_USER}'@'%' IDENTIFIED BY '${DB_USER_PASS}';
-    GRANT ALL PRIVILEGES ON \`${SQL_DATABASE}\`.* TO '${SQL_USER}'@'%';
-
-    FLUSH PRIVILEGES;
+  FLUSH PRIVILEGES;
 EOSQL
 
-  # Stop temp server
-  if kill -s TERM "$pid" 2>/dev/null; then
-    wait "$pid" 2>/dev/null || true
-  fi
-  echo "[MariaDB] Database initialization complete."
-else
-  echo "[MariaDB] Data directory already present, skipping init."
+if kill -s TERM "$pid" 2>/dev/null; then
+  wait "$pid" 2>/dev/null || true
 fi
+
+echo "[MariaDB] Grants ensured for ${SQL_USER}@%."
+
 
 # Make runtime dir if needed
 mkdir -p /run/mysqld
