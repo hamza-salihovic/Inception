@@ -6,7 +6,7 @@
 #    By: yourlogin <yourlogin@student.42.fr>         +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/06/11 17:20:00 by yourlogin         #+#    #+#              #
-#    Updated: 2026/06/11 18:10:00 by yourlogin         ###   ########.fr        #
+#    Updated: 2026/06/11 18:20:00 by yourlogin         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -14,56 +14,70 @@ NAME			= inception
 
 COMPOSE_FILE	= srcs/docker-compose.yml
 
-# Choose compose frontend:
-# - docker-compose (legacy standalone binary) if available in PATH
-# - otherwise docker compose (plugin, the modern way)
+# --------------------------------------------------------------------------
+# Compose command selection
+# Try legacy "docker-compose" (standalone) first if present in PATH,
+# otherwise fall back to the modern plugin "docker compose".
+# You can always override from CLI:  make DOCKER_COMPOSE="docker-compose -f ..."
+# --------------------------------------------------------------------------
 ifeq ($(shell command -v docker-compose >/dev/null 2>&1 && echo y),y)
 	DOCKER_COMPOSE = docker-compose -f $(COMPOSE_FILE)
 else
 	DOCKER_COMPOSE = docker compose -f $(COMPOSE_FILE)
 endif
 
-# ------------------------------------------------------------------------------
-# Pre-flight guard: ensure we can even talk to docker before any compose command.
-# This is critical for the common 42 Inception workflow:
-#   - Docker runs on the Mac host (Docker Desktop)
-#   - The project lives in a directory shared with the 42 VM (often /media/share)
-#   - Students sometimes accidentally cd there on the VM and type "make"
+# --------------------------------------------------------------------------
+# CRITICAL 42-SPECIFIC GUARD
 #
-# On the VM there is usually no "docker" binary, leading to the horrible:
+# This project is built and run with Docker on the **Mac host** (Docker Desktop).
+#
+# At 42, the folder is usually shared with the school VM under paths like:
+#     /media/share/<project>
+#     /goinfre/<user>/<project>
+#     etc.
+#
+# When a student does this on the VM:
+#     hasaliho@hasaliho:/media/share$ make
+#
+# ...the VM has no "docker" binary, leading to the dreaded:
 #     make: docker: No such file or directory
 #     make: *** [Makefile:xx: build] Error 127
 #
-# We detect this at parse time (best effort) *and* at the very start of every
-# recipe that actually needs docker, so we can print a clear message and exit
-# cleanly without ever trying to run "docker ...".
-# ------------------------------------------------------------------------------
+# We protect against that with TWO layers:
+#   1. Parse-time check using $(shell) + $(error)  → stops make very early.
+#   2. Per-recipe runtime check via $(REQUIRE_DOCKER) macro.
+#
+# If either triggers, we print a clear message instead of letting the shell
+# try to execute a non-existent "docker" command.
+# --------------------------------------------------------------------------
 
-# Parse-time check (works when command -v truly finds nothing during make startup)
+# Parse-time hard stop (best case)
 ifeq ($(shell command -v docker >/dev/null 2>&1 && echo y),)
-  $(error Docker command not found in PATH. \
-Run 'make' on the machine that actually has Docker (your Mac with Docker Desktop). \
-If you are on the 42 VM at /media/share (or similar mount), you must run 'make' from the Mac host side.)
+$(error Docker CLI not found in PATH. \
+You appear to be on a 42 VM (e.g. hasaliho@...:/media/share). \
+Docker runs only on your Mac via Docker Desktop. \
+Run 'make' from a terminal on the Mac host instead.)
 endif
 
-# Small macro so we don't duplicate the check in every target.
-# The leading @ prevents make from echoing the check command itself.
-# We use /bin/sh compatible syntax so it works even on the minimal shells at 42.
+# Runtime guard used at the start of every recipe that needs Docker
 define REQUIRE_DOCKER
 	@command -v docker >/dev/null 2>&1 || { \
 		echo >&2 ""; \
 		echo >&2 "Error: 'docker' command not found in PATH."; \
 		echo >&2 ""; \
-		echo >&2 "You are probably inside the 42 VM (e.g. /media/share)."; \
-		echo >&2 "Docker runs on your Mac via Docker Desktop."; \
+		echo >&2 "You are probably inside the 42 VM (e.g. hasaliho@hasaliho:/media/share)."; \
+		echo >&2 "Docker Desktop (and the 'docker' CLI) only exist on the Mac host."; \
 		echo >&2 ""; \
-		echo >&2 "Solution: Go back to a terminal on the Mac host"; \
-		echo >&2 "          (where Docker Desktop is installed) and run 'make' there."; \
+		echo >&2 "Fix: open a terminal on your Mac (where Docker Desktop is running)"; \
+		echo >&2 "     and run 'make' from the project directory there."; \
 		echo >&2 ""; \
 		exit 1; \
 	}
 endef
 
+# ---------------------------
+# Standard targets
+# ---------------------------
 all: build up
 
 build:
@@ -93,11 +107,11 @@ logs:
 	$(DOCKER_COMPOSE) logs -f
 
 clean: down
-	@echo "Volumes and orphans removed if any."
+	@echo "Down with volumes/orphans done (if docker was present)."
 
 fclean: clean
 	@command -v docker >/dev/null 2>&1 && docker system prune -af --volumes 2>/dev/null || true
-	@echo "Pruned all unused containers, images, networks and volumes (if docker was available)."
+	@echo "Docker prune completed (if docker CLI was available on this machine)."
 
 re: fclean all
 
