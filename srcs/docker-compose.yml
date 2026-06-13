@@ -61,7 +61,7 @@ services:
     networks:
       - inception
     healthcheck:
-      test: ["CMD-SHELL", "php-fpm8.2 -t && test -f /var/www/html/wp-config.php"]
+      test: ["CMD-SHELL", "/usr/sbin/php-fpm8.2 -t && test -f /var/www/html/wp-config.php"]
       interval: 10s
       timeout: 5s
       retries: 12
