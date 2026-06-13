@@ -1,5 +1,3 @@
-# version removed (obsolete in modern docker compose)
-
 services:
   mariadb:
     build:
@@ -10,9 +8,6 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    environment:
-      - SQL_DATABASE=${SQL_DATABASE:-wordpress_db}
-      - SQL_USER=${SQL_USER:-wp_db_user}
     secrets:
       - db_root_password
       - db_password
@@ -37,8 +32,6 @@ services:
       - .env
     ports:
       - "443:443"
-    # Make sure nginx only starts after WordPress has finished its first-time setup
-    # (i.e. wp-config.php created and php-fpm pool ready).
     volumes:
       - wordpress_data:/var/www/html:ro
     depends_on:
@@ -56,18 +49,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    environment:
-      - DOMAIN_NAME=${DOMAIN_NAME:-login.42.fr}
-      - SQL_DATABASE=${SQL_DATABASE:-wordpress_db}
-      - SQL_USER=${SQL_USER:-wp_db_user}
-      - SQL_HOST=mariadb
-      - WP_ADMIN_USER=${WP_ADMIN_USER:-wp_supervisor}
-      - WP_ADMIN_EMAIL=${WP_ADMIN_EMAIL:-supervisor@42.fr}
-      - WP_USER=${WP_USER:-wp_operator}
-      - WP_USER_EMAIL=${WP_USER_EMAIL:-operator@42.fr}
     secrets:
       - db_password
-      - wp_admin_password
+      - credentials
       - wp_user_password
     volumes:
       - wordpress_data:/var/www/html
@@ -76,16 +60,8 @@ services:
         condition: service_healthy
     networks:
       - inception
-    # Healthcheck for the WordPress + php-fpm container.
-    # - php-fpm does NOT speak HTTP on 9000 (it is FastCGI).
-    # - "php-fpm7.4 -t" validates that the pool config (www.conf) is syntactically correct.
-    # - We also require that /var/www/html/wp-config.php exists.
-    #   This file is only created by tools/setup.sh after the full first-time WP install.
-    # - We give a generous start_period because the first run does:
-    #     wp core download (network) + wp config create + wp core install (talks to mariadb)
-    #   This can easily take 30-90s on a 42 shared folder.
     healthcheck:
-      test: ["CMD-SHELL", "php-fpm7.4 -t && test -f /var/www/html/wp-config.php"]
+      test: ["CMD-SHELL", "php-fpm8.2 -t && test -f /var/www/html/wp-config.php"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -93,7 +69,17 @@ services:
 
 volumes:
   mariadb_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:-/home/hamza/data}/mariadb
   wordpress_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:-/home/hamza/data}/wordpress
 
 networks:
   inception:
@@ -103,8 +89,8 @@ secrets:
   db_root_password:
     file: ../secrets/db_root_password.txt
   db_password:
-    file: ../secrets/ftp_password.txt
-  wp_admin_password:
+    file: ../secrets/db_password.txt
+  credentials:
     file: ../secrets/credentials.txt
   wp_user_password:
-    file: ../secrets/ftp_password.txt
+    file: ../secrets/wp_user_password.txt

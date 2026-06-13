@@ -1,15 +1,18 @@
 [mysqld]
-bind-address=0.0.0.0
-port=3306
-datadir=/var/lib/mysql
-socket=/run/mysqld/mysqld.sock
+bind-address    = 0.0.0.0
+port            = 3306
+datadir         = /var/lib/mysql
+socket          = /run/mysqld/mysqld.sock
 
-# Make the container image a bit more forgiving during first boot + grant
-max_connections=300
-innodb_buffer_pool_size=256M
-innodb_log_file_size=48M
+# Performance tuning
+max_connections     = 100
+innodb_buffer_pool_size = 256M
+innodb_log_file_size    = 48M
 skip-name-resolve
 
-# Allow the application user from any host inside the Docker network.
-# The init script already does the GRANT '%', but this is defense-in-depth.
-# (Nothing here overrides the grants that are created in tools/setup.sh)
+# Character set
+character-set-server  = utf8mb4
+collation-server      = utf8mb4_unicode_ci
+
+[client-server]
+!includedir /etc/mysql/mariadb.conf.d/
