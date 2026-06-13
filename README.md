@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by hamza.*
+*This project has been created as part of the 42 curriculum by hasaliho.*
 
 # Inception
 
@@ -81,7 +81,7 @@ Inception/
 
 3. **Configure environment variables:**
    Edit `srcs/.env` to customize:
-   - `DOMAIN_NAME` - Your domain (default: hamza.42.fr)
+   - `DOMAIN_NAME` - Your domain (default: hasaliho.42.fr)
    - `WP_TITLE` - WordPress site title
    - `WP_ADMIN_USER` - Admin username (cannot contain "admin")
    - Other WordPress and database settings
@@ -93,11 +93,11 @@ Inception/
 
 5. **Add domain to /etc/hosts:**
    ```bash
-   echo "127.0.0.1 hamza.42.fr" | sudo tee -a /etc/hosts
+   echo "127.0.0.1 hasaliho.42.fr" | sudo tee -a /etc/hosts
    ```
 
 6. **Access the site:**
-   Open https://hamza.42.fr in your browser
+   Open https://hasaliho.42.fr in your browser
 
 ### Management Commands
 
@@ -160,7 +160,7 @@ We use a custom bridge network (`inception`) for inter-container communication, 
 | Backup | Easy | Manual |
 | Performance | Optimized | Host-dependent |
 
-We use named volumes with driver options to store data at specific host paths (`/home/hamza/data/`), combining the management benefits of Docker volumes with the accessibility of bind mounts.
+We use named volumes with driver options to store data at specific host paths (`/home/hasaliho/data/`), combining the management benefits of Docker volumes with the accessibility of bind mounts.
 
 ## Resources
 

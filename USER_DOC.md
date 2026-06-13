@@ -30,12 +30,12 @@ make up
 
 1. Ensure the domain is in your `/etc/hosts` file:
    ```bash
-   echo "127.0.0.1 hamza.42.fr" | sudo tee -a /etc/hosts
+   echo "127.0.0.1 hasaliho.42.fr" | sudo tee -a /etc/hosts
    ```
 
 2. Open your browser and navigate to:
    ```
-   https://hamza.42.fr
+   https://hasaliho.42.fr
    ```
 
 3. You will see a security warning (self-signed certificate). Click "Advanced" and "Proceed" to continue.
@@ -44,7 +44,7 @@ make up
 
 To access the WordPress admin panel:
 
-1. Navigate to: `https://hamza.42.fr/wp-admin`
+1. Navigate to: `https://hasaliho.42.fr/wp-admin`
 2. Login with your credentials:
    - **Username**: Check `srcs/.env` for `WP_ADMIN_USER`
    - **Password**: Check `secrets/credentials.txt`
@@ -111,7 +111,7 @@ docker compose -f srcs/docker-compose.yml ps --format "table {{.Name}}\t{{.Statu
 
 All persistent data is stored in:
 ```
-/home/hamza/data/
+/home/hasaliho/data/
 ├── mariadb/    # Database files
 └── wordpress/  # Website files
 ```

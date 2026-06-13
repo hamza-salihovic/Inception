@@ -34,14 +34,14 @@ Edit `srcs/.env` to configure:
 
 ```bash
 # Domain configuration
-DOMAIN_NAME=hamza.42.fr
+DOMAIN_NAME=hasaliho.42.fr
 
 # WordPress configuration
 WP_TITLE=Inception
 WP_ADMIN_USER=wp_boss
-WP_ADMIN_EMAIL=boss@hamza.42.fr
+WP_ADMIN_EMAIL=boss@hasaliho.42.fr
 WP_USER=wp_author
-WP_USER_EMAIL=author@hamza.42.fr
+WP_USER_EMAIL=author@hasaliho.42.fr
 
 # Database configuration
 SQL_DATABASE=wordpress_db
@@ -49,7 +49,7 @@ SQL_USER=wp_user
 SQL_HOST=mariadb
 
 # Volume paths on host
-DATA_DIR=/home/hamza/data
+DATA_DIR=/home/hasaliho/data
 ```
 
 #### Docker Secrets
@@ -75,7 +75,7 @@ make build
 ```
 
 This will:
-1. Create data directories (`/home/hamza/data/`)
+1. Create data directories (`/home/hasaliho/data/`)
 2. Build all Docker images from their Dockerfiles
 3. Tag images with service names
 
@@ -148,7 +148,7 @@ docker exec -it wordpress wp theme list --allow-root
 
 All persistent data is stored at:
 ```
-/home/hamza/data/
+/home/hasaliho/data/
 ├── mariadb/    # MariaDB data files
 └── wordpress/  # WordPress files
 ```
@@ -157,10 +157,10 @@ All persistent data is stored at:
 
 ```bash
 # Backup MariaDB data
-sudo cp -r /home/hamza/data/mariadb /backup/mariadb_$(date +%Y%m%d)
+sudo cp -r /home/hasaliho/data/mariadb /backup/mariadb_$(date +%Y%m%d)
 
 # Backup WordPress files
-sudo cp -r /home/hamza/data/wordpress /backup/wordpress_$(date +%Y%m%d)
+sudo cp -r /home/hasaliho/data/wordpress /backup/wordpress_$(date +%Y%m%d)
 
 # Export database
 docker exec mariadb mysqldump -u root -p wordpress_db > backup.sql
@@ -170,10 +170,10 @@ docker exec mariadb mysqldump -u root -p wordpress_db > backup.sql
 
 ```bash
 # Restore MariaDB data
-sudo cp -r /backup/mariadb_20240101 /home/hamza/data/mariadb
+sudo cp -r /backup/mariadb_20240101 /home/hasaliho/data/mariadb
 
 # Restore WordPress files
-sudo cp -r /backup/wordpress_20240101 /home/hamza/data/wordpress
+sudo cp -r /backup/wordpress_20240101 /home/hasaliho/data/wordpress
 
 # Import database
 docker exec -i mariadb mysql -u root -p wordpress_db < backup.sql
@@ -236,8 +236,8 @@ docker exec -i mariadb mysql -u root -p wordpress_db < backup.sql
 
 ### Volumes
 
-- **mariadb_data**: Stores MariaDB data at `/home/hamza/data/mariadb`
-- **wordpress_data**: Stores WordPress files at `/home/hamza/data/wordpress`
+- **mariadb_data**: Stores MariaDB data at `/home/hasaliho/data/mariadb`
+- **wordpress_data**: Stores WordPress files at `/home/hasaliho/data/wordpress`
 
 ### Secrets
 
@@ -345,9 +345,9 @@ worker_connections 1024;            # Increase in nginx.conf
 
 ### Manual Testing
 
-1. **HTTPS Access**: `curl -k https://hamza.42.fr`
-2. **HTTP Redirect**: `curl -I http://hamza.42.fr` (should fail)
-3. **WordPress**: `curl -k https://hamza.42.fr/wp-admin/`
+1. **HTTPS Access**: `curl -k https://hasaliho.42.fr`
+2. **HTTP Redirect**: `curl -I http://hasaliho.42.fr` (should fail)
+3. **WordPress**: `curl -k https://hasaliho.42.fr/wp-admin/`
 4. **Database**: `docker exec mariadb mysqladmin -u root -p status`
 
 ### Automated Testing
@@ -357,7 +357,7 @@ worker_connections 1024;            # Increase in nginx.conf
 docker compose -f srcs/docker-compose.yml ps | grep -q "Up"
 
 # Check NGINX responds
-curl -k -s -o /dev/null -w "%{http_code}" https://hamza.42.fr | grep -q "200"
+curl -k -s -o /dev/null -w "%{http_code}" https://hasaliho.42.fr | grep -q "200"
 
 # Check WordPress is installed
 docker exec wordpress wp core is-installed --allow-root

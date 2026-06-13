@@ -3,10 +3,10 @@
 #                                                         :::      ::::::::    #
 #    Makefile                                           :+:      :+:    :+:    #
 #                                                     +:+ +:+         +:+      #
-#    By: hamza <hamza@student.42.fr>                 +#+  +:+       +#+         #
+#    By: hasaliho <hasaliho@student.42.fr>                 +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
-#    Created: 2024/01/01 00:00:00 by hamza            #+#    #+#              #
-#    Updated: 2024/01/01 00:00:00 by hamza           ###   ########.fr        #
+#    Created: 2024/01/01 00:00:00 by hasaliho            #+#    #+#              #
+#    Updated: 2024/01/01 00:00:00 by hasaliho           ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -17,7 +17,7 @@ DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 COMPOSE_FILE := $(DIR)/srcs/docker-compose.yml
 
 # Data directory for volumes
-DATA_DIR := /home/hamza/data
+DATA_DIR := /home/hasaliho/data
 
 # Docker compose command (prefer modern plugin)
 DOCKER_COMPOSE := docker compose -f "$(COMPOSE_FILE)"
