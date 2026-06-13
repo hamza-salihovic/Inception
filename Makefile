@@ -19,18 +19,28 @@ COMPOSE_FILE := $(DIR)/srcs/docker-compose.yml
 # Data directory for volumes
 DATA_DIR := /home/hasaliho/data
 
+# Domain name (must match .env)
+DOMAIN := hasaliho.42.fr
+
 # Docker compose command (prefer modern plugin)
 DOCKER_COMPOSE := docker compose -f "$(COMPOSE_FILE)"
 
 # Colors for output
 GREEN := \033[0;32m
 RED := \033[0;31m
+YELLOW := \033[0;33m
 NC := \033[0m
 
-.PHONY: all build up down stop start restart logs clean fclean re
+.PHONY: all build up down stop start restart logs clean fclean re hosts
 
 ## Build and start all services
-all: build up
+all: hosts build up
+
+## Add domain to /etc/hosts (idempotent — skips if entry exists)
+hosts:
+	@grep -q "$(DOMAIN)" /etc/hosts 2>/dev/null || \
+		(echo "$(GREEN)Adding $(DOMAIN) to /etc/hosts...$(NC)" && \
+		echo "127.0.0.1 $(DOMAIN)" | sudo tee -a /etc/hosts > /dev/null)
 
 ## Build Docker images
 build:
