@@ -34,21 +34,28 @@ for i in $(seq 1 30); do
     sleep 1
 done
 
-# Configure database and users
+# Try to connect with root password first (handles reboot case where password was already set)
 echo "[MariaDB] Configuring database and users..."
-mysql --socket=/run/mysqld/mysqld.sock <<-EOSQL
-    -- Set root password
-    ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASS}';
-    
-    -- Create database
+if mysql --socket=/run/mysqld/mysqld.sock -u root -p"${DB_ROOT_PASS}" -e "SELECT 1" > /dev/null 2>&1; then
+    echo "[MariaDB] Root password already set, using it..."
+    MYSQL_CMD="mysql --socket=/run/mysqld/mysqld.sock -u root -p${DB_ROOT_PASS}"
+else
+    echo "[MariaDB] Setting root password for first time..."
+    mysql --socket=/run/mysqld/mysqld.sock -u root <<-EOSQL
+        ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASS}';
+        FLUSH PRIVILEGES;
+EOSQL
+    MYSQL_CMD="mysql --socket=/run/mysqld/mysqld.sock -u root -p${DB_ROOT_PASS}"
+fi
+
+# Configure database and users
+$MYSQL_CMD <<-EOSQL
     CREATE DATABASE IF NOT EXISTS \`${SQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     
-    -- Create application user
     CREATE USER IF NOT EXISTS '${SQL_USER}'@'%' IDENTIFIED BY '${DB_USER_PASS}';
     ALTER USER '${SQL_USER}'@'%' IDENTIFIED BY '${DB_USER_PASS}';
     GRANT ALL PRIVILEGES ON \`${SQL_DATABASE}\`.* TO '${SQL_USER}'@'%';
     
-    -- Remove anonymous users and test database
     DELETE FROM mysql.user WHERE User='';
     DROP DATABASE IF EXISTS test;
     DELETE FROM mysql.db WHERE Db='test' OR Db='test\\_%';
