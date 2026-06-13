@@ -16,11 +16,9 @@ DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 # Compose file location
 COMPOSE_FILE := $(DIR)/srcs/docker-compose.yml
 
-# Data directory for volumes
-DATA_DIR := /home/hasaliho/data
-
-# Domain name (must match .env)
-DOMAIN := hasaliho.42.fr
+# Read variables from .env (falls back to defaults if .env doesn't exist yet)
+DATA_DIR := $(shell grep '^DATA_DIR=' $(DIR)/srcs/.env 2>/dev/null | cut -d= -f2 || echo "/home/hasaliho/data")
+DOMAIN := $(shell grep '^DOMAIN_NAME=' $(DIR)/srcs/.env 2>/dev/null | cut -d= -f2 || echo "hasaliho.42.fr")
 
 # Docker compose command (prefer modern plugin)
 DOCKER_COMPOSE := docker compose -f "$(COMPOSE_FILE)"
@@ -28,7 +26,6 @@ DOCKER_COMPOSE := docker compose -f "$(COMPOSE_FILE)"
 # Colors for output
 GREEN := \033[0;32m
 RED := \033[0;31m
-YELLOW := \033[0;33m
 NC := \033[0m
 
 .PHONY: all build up down stop start restart logs clean fclean re hosts
