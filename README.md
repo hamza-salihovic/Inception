@@ -96,7 +96,7 @@ PHP_FPM_PORT=9000     # PHP-FPM port (internal, used by NGINX)
 MARIADB_PORT=3306     # MariaDB port (internal, used by WordPress)
 ```
 
-**To change a port during evaluation:**
+**To change a port:**
 
 1. Edit `srcs/.env` and change the port value
 2. Rebuild: `make re`

@@ -84,7 +84,7 @@ else
     echo "[WordPress] WordPress is already installed."
 fi
 
-# Update PHP-FPM port from environment
+# PHP-FPM port
 FPM_PORT=${PHP_FPM_PORT:-9000}
 sed -i "s/listen = 9000/listen = $FPM_PORT/g" /etc/php/8.2/fpm/pool.d/www.conf
 
