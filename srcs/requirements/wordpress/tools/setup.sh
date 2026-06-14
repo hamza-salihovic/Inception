@@ -6,6 +6,13 @@ DOMAIN=${DOMAIN_NAME:-localhost}
 SQL_DATABASE=${SQL_DATABASE:-wordpress_db}
 SQL_USER=${SQL_USER:-wp_user}
 SQL_HOST=${SQL_HOST:-mariadb}
+MARIADB_PORT=${MARIADB_PORT:-3306}
+
+# Build DB host with port (WordPress supports host:port format)
+DB_HOST="$SQL_HOST"
+if [ "$MARIADB_PORT" != "3306" ]; then
+    DB_HOST="$SQL_HOST:$MARIADB_PORT"
+fi
 
 # Read secrets
 DB_PASS=$(cat /run/secrets/db_password)
@@ -31,7 +38,7 @@ if [ ! -f "$WP_DIR/wp-config.php" ]; then
         --dbname="$SQL_DATABASE" \
         --dbuser="$SQL_USER" \
         --dbpass="$DB_PASS" \
-        --dbhost="$SQL_HOST" \
+        --dbhost="$DB_HOST" \
         --dbcharset="utf8mb4" \
         --skip-check \
         --allow-root
@@ -87,6 +94,11 @@ fi
 # PHP-FPM port
 FPM_PORT=${PHP_FPM_PORT:-9000}
 sed -i "s/listen = 9000/listen = $FPM_PORT/g" /etc/php/8.2/fpm/pool.d/www.conf
+
+# Update DB_HOST in wp-config.php if it already exists
+if [ -f "$WP_DIR/wp-config.php" ]; then
+    sed -i "s/define( *'DB_HOST'.*/define( 'DB_HOST', '$DB_HOST' );/" "$WP_DIR/wp-config.php"
+fi
 
 # Set correct permissions
 find "$WP_DIR" -type d -exec chmod 755 {} \; 2>/dev/null || true
