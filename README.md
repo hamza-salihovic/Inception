@@ -178,3 +178,130 @@ AI tools were used for:
 - Suggesting Docker best practices
 - Debugging container networking issues
 - Optimizing Dockerfile layer caching
+
+## Useful Commands
+
+### Project Management
+
+```bash
+make                    # Build and start everything
+make build              # Build Docker images only
+make up                 # Start containers
+make down               # Stop and remove containers
+make restart            # Restart all services
+make logs               # View all service logs
+make clean              # Stop and remove containers + volumes
+make re                 # Full rebuild from scratch
+```
+
+### Container Inspection
+
+```bash
+# List running containers
+docker compose -f srcs/docker-compose.yml ps
+
+# View logs for a specific service
+docker logs nginx
+docker logs wordpress
+docker logs mariadb
+
+# Enter a container
+docker exec -it nginx sh
+docker exec -it wordpress sh
+docker exec -it mariadb sh
+```
+
+### Volumes
+
+```bash
+# List volumes
+docker volume ls
+
+# Inspect volume (verify /home/login/data path)
+docker volume inspect srcs_mariadb_data
+docker volume inspect srcs_wordpress_data
+```
+
+### Network
+
+```bash
+# List networks
+docker network ls
+
+# Inspect the inception network
+docker network inspect srcs_inception
+
+# Test connectivity between containers
+docker exec -it wordpress ping mariadb
+```
+
+### TLS Verification
+
+```bash
+# Check TLS protocol version
+echo | openssl s_client -connect localhost:443 2>/dev/null | grep "Protocol"
+
+# View certificate details
+echo | openssl s_client -connect localhost:443 2>/dev/null | openssl x509 -text -noout | head -20
+```
+
+### WordPress
+
+```bash
+# List WordPress users
+docker exec wordpress wp user list --allow-root
+
+# Check if WordPress is installed
+docker exec wordpress wp core is-installed --allow-root
+
+# Update site title
+docker exec wordpress wp option update blogname "New Title" --allow-root
+
+# Update site description
+docker exec wordpress wp option update blogdescription "New Description" --allow-root
+```
+
+### MariaDB
+
+```bash
+# Access MariaDB as root
+docker exec -it mariadb mysql -u root -p$(cat secrets/db_root_password)
+
+# Access MariaDB as WordPress user
+docker exec -it mariadb mysql -u wp_user -p$(cat secrets/db_password) wordpress_db
+
+# List databases
+docker exec mariadb mysql -u root -p$(cat secrets/db_root_password) -e "SHOW DATABASES;"
+
+# List WordPress tables
+docker exec mariadb mysql -u root -p$(cat secrets/db_root_password) -e "USE wordpress_db; SHOW TABLES;"
+```
+
+### Configuration Modification (may be requested during evaluation)
+
+```bash
+# Change NGINX port: edit srcs/requirements/nginx/conf/default.conf
+#   listen 8443 ssl http2;
+# Then edit srcs/docker-compose.yml ports:
+#   ports: "8443:8443"
+# Then rebuild:
+make re
+
+# Change PHP-FPM port: edit srcs/requirements/wordpress/conf/www.conf
+#   listen = 9001;
+# Then edit srcs/requirements/nginx/conf/default.conf
+#   fastcgi_pass wordpress:9001;
+# Then rebuild:
+make re
+```
+
+### Nuclear Option (start completely fresh)
+
+```bash
+docker stop $(docker ps -qa)
+docker rm $(docker ps -qa)
+docker rmi -f $(docker images -qa)
+docker volume rm $(docker volume ls -q)
+docker network rm $(docker network ls -q) 2>/dev/null
+make
+```
