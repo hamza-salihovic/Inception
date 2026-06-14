@@ -16,12 +16,26 @@ GREEN := \033[0;32m
 RED := \033[0;31m
 NC := \033[0m
 
-.PHONY: all build up down stop start restart logs clean fclean re hosts
+.PHONY: all build up down stop start restart logs clean fclean re hosts setup check
 
 ## Build and start all services
-all: hosts build up
+all: check hosts build up
 
-## Add domain to /etc/hosts (idempotent — skips if entry exists)
+## Check that .env and secrets exist
+check:
+	@if [ ! -f "$(DIR)/srcs/.env" ]; then \
+		echo "$(RED)ERROR: srcs/.env not found. Run ./setup.sh first.$(NC)"; \
+		exit 1; \
+	fi
+	@for f in db_root_password.txt db_password.txt credentials.txt wp_user_password.txt; do \
+		if [ ! -f "$(DIR)/secrets/$$f" ]; then \
+			echo "$(RED)ERROR: secrets/$$f not found. Run ./setup.sh first.$(NC)"; \
+			exit 1; \
+		fi; \
+	done
+	@echo "$(GREEN)Config and secrets OK.$(NC)"
+
+## Add domain to /etc/hosts (idempotent — skips if strict entry exists)
 hosts:
 	@grep -E -q "^127\.0\.0\.1[[:space:]]+$(DOMAIN)([[:space:]]|$$)" /etc/hosts 2>/dev/null || \
 		(echo "$(GREEN)Adding $(DOMAIN) to /etc/hosts...$(NC)" && \
