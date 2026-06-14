@@ -141,3 +141,12 @@ docker logs mariadb
 docker stop $(docker ps -qa); docker rm $(docker ps -qa); docker rmi -f $(docker images -qa); docker volume rm $(docker volume ls -q); docker network rm $(docker network ls -q) 2>/dev/null
 make
 ```
+
+## Configuration Modification (NEW)
+
+- [ ] Know how to change NGINX port (edit `default.conf` + `docker-compose.yml` ports)
+- [ ] Know how to change MariaDB port (edit `50-server.cnf`)
+- [ ] Know how to change PHP-FPM port (edit `www.conf` + `default.conf` fastcgi_pass)
+- [ ] Know how to change WordPress site title (edit `.env` or `wp option update`)
+- [ ] Know that `make re` rebuilds everything from scratch
+- [ ] Know that `make down && make up` restarts without rebuilding
