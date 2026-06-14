@@ -2,6 +2,8 @@
 set -e
 
 DOMAIN=${DOMAIN_NAME:-localhost}
+PORT=${NGINX_PORT:-443}
+FPM_PORT=${PHP_FPM_PORT:-9000}
 
 CERT_DIR=/etc/nginx/ssl
 CERT_FILE="$CERT_DIR/$DOMAIN.crt"
@@ -23,8 +25,10 @@ else
     echo "[NGINX] TLS certificates already present."
 fi
 
-# Update nginx config with actual domain name
+# Update nginx config with actual domain name and ports
 sed -i "s/DOMAIN_PLACEHOLDER/$DOMAIN/g" /etc/nginx/conf.d/default.conf
+sed -i "s/PORT_PLACEHOLDER/$PORT/g" /etc/nginx/conf.d/default.conf
+sed -i "s/FPM_PORT_PLACEHOLDER/$FPM_PORT/g" /etc/nginx/conf.d/default.conf
 
-echo "[NGINX] Starting nginx..."
+echo "[NGINX] Starting nginx on port $PORT..."
 exec nginx -g "daemon off;"

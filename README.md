@@ -72,24 +72,47 @@ Inception/
    cd inception
    ```
 
-2. **Create secrets files:**
-   Create the following files in the `secrets/` directory with your passwords:
-   - `db_root_password.txt` - MariaDB root password
-   - `db_password.txt` - WordPress database user password
-   - `credentials.txt` - WordPress admin password
-   - `wp_user_password.txt` - WordPress secondary user password
+2. **Run setup wizard:**
+   ```bash
+   ./setup.sh
+   ```
+   This creates `srcs/.env` and the `secrets/` directory with your passwords.
 
-3. **Configure environment variables:**
-   Edit `srcs/.env` to customize:
-   - `DOMAIN_NAME` - Your domain (default: hasaliho.42.fr)
-   - `WP_TITLE` - WordPress site title
-   - `WP_ADMIN_USER` - Admin username (cannot contain "admin")
-   - Other WordPress and database settings
-
-4. **Build and start:**
+3. **Build and start:**
    ```bash
    make
    ```
+
+4. **Access the site:**
+   Open `https://hasaliho.42.fr` in your browser (accept the self-signed cert warning)
+
+### Port Configuration
+
+All ports are configured in `srcs/.env`:
+
+```bash
+NGINX_PORT=443        # HTTPS port (exposed to host)
+PHP_FPM_PORT=9000     # PHP-FPM port (internal, used by NGINX)
+MARIADB_PORT=3306     # MariaDB port (internal, used by WordPress)
+```
+
+**To change a port during evaluation:**
+
+1. Edit `srcs/.env` and change the port value
+2. Rebuild: `make re`
+3. Verify the service works on the new port
+
+Example — change NGINX to port 8443:
+```bash
+# Edit srcs/.env
+NGINX_PORT=8443
+
+# Rebuild
+make re
+
+# Verify
+curl -k https://hasaliho.42.fr:8443
+```
 
 5. **Add domain to /etc/hosts:**
    ```bash

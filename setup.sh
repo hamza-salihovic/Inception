@@ -102,6 +102,11 @@ SQL_DATABASE=$SQL_DATABASE
 SQL_USER=$SQL_USER
 SQL_HOST=mariadb
 
+# Port configuration (change these during evaluation if asked)
+NGINX_PORT=443
+PHP_FPM_PORT=9000
+MARIADB_PORT=3306
+
 # Volume paths on host
 DATA_DIR=/home/$LOGIN/data
 ENVEOF

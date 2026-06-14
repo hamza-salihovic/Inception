@@ -12,7 +12,7 @@ DOMAIN := $(shell grep '^DOMAIN_NAME=' $(DIR)/srcs/.env 2>/dev/null | cut -d= -f
 DOCKER_COMPOSE := docker compose -f "$(COMPOSE_FILE)"
 
 # Required variables in .env
-REQUIRED_ENV_VARS := DOMAIN_NAME WP_TITLE WP_ADMIN_USER WP_ADMIN_EMAIL WP_USER WP_USER_EMAIL SQL_DATABASE SQL_USER SQL_HOST DATA_DIR
+REQUIRED_ENV_VARS := DOMAIN_NAME WP_TITLE WP_ADMIN_USER WP_ADMIN_EMAIL WP_USER WP_USER_EMAIL SQL_DATABASE SQL_USER SQL_HOST DATA_DIR NGINX_PORT PHP_FPM_PORT MARIADB_PORT
 
 # Required secret files
 REQUIRED_SECRETS := db_root_password.txt db_password.txt credentials.txt wp_user_password.txt

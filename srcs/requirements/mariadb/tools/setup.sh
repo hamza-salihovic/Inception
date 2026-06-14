@@ -8,6 +8,10 @@ DB_USER_PASS=$(cat /run/secrets/db_password)
 # Environment variables with defaults
 SQL_DATABASE=${SQL_DATABASE:-wordpress_db}
 SQL_USER=${SQL_USER:-wp_user}
+MARIADB_PORT=${MARIADB_PORT:-3306}
+
+# Update MariaDB port from environment
+sed -i "s/port            = 3306/port            = $MARIADB_PORT/g" /etc/mysql/mariadb.conf.d/50-server.cnf
 
 echo "[MariaDB] Initializing..."
 
