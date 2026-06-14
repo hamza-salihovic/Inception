@@ -16,7 +16,7 @@ services:
     networks:
       - inception
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "--silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --port=${MARIADB_PORT:-3306} --silent"]
       interval: 10s
       timeout: 5s
       retries: 5
