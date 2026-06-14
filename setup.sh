@@ -14,30 +14,20 @@ BASE="$(cd "$(dirname "$0")" && pwd)"
 SEC="$BASE/secrets"
 ENV="$BASE/srcs/.env"
 
-echo ""
-echo "=== Inception Setup ==="
-echo ""
-
 # --- Detect username ---
-DEFAULT_USER="${USER:-}"
-if [ -z "$DEFAULT_USER" ]; then
-    read -p "System login (42 username): " LOGIN
-else
-    read -p "System login (42 username) [$DEFAULT_USER]: " LOGIN
-fi
-LOGIN="${LOGIN:-$DEFAULT_USER}"
-
-if [ -z "$LOGIN" ]; then
-    echo -e "${RED}Error: Login is required.${NC}"
+if [ -z "$USER" ]; then
+    echo -e "${RED}Error: \$USER is not set. Are you logged in?${NC}"
     exit 1
 fi
 
-# --- Derive defaults from login ---
-DEFAULT_DOMAIN="${LOGIN}.42.fr"
+LOGIN="$USER"
+DOMAIN="$LOGIN.42.fr"
 
-# --- Domain ---
-read -p "Domain name [$DEFAULT_DOMAIN]: " DOMAIN
-DOMAIN="${DOMAIN:-$DEFAULT_DOMAIN}"
+echo ""
+echo "=== Inception Setup ==="
+echo "Login:  $LOGIN"
+echo "Domain: $DOMAIN"
+echo ""
 
 # --- WordPress ---
 read -p "WordPress site title [Inception]: " WP_TITLE
@@ -46,14 +36,8 @@ WP_TITLE="${WP_TITLE:-Inception}"
 read -p "WordPress admin username (must NOT contain admin) [wp_boss]: " WP_ADMIN_USER
 WP_ADMIN_USER="${WP_ADMIN_USER:-wp_boss}"
 
-read -p "WordPress admin email [boss@$DOMAIN]: " WP_ADMIN_EMAIL
-WP_ADMIN_EMAIL="${WP_ADMIN_EMAIL:-boss@$DOMAIN}"
-
 read -p "WordPress regular username [wp_author]: " WP_USER
 WP_USER="${WP_USER:-wp_author}"
-
-read -p "WordPress regular user email [author@$DOMAIN]: " WP_USER_EMAIL
-WP_USER_EMAIL="${WP_USER_EMAIL:-author@$DOMAIN}"
 
 # --- Database ---
 read -p "Database name [wordpress_db]: " SQL_DATABASE
@@ -109,9 +93,9 @@ DOMAIN_NAME=$DOMAIN
 # WordPress configuration
 WP_TITLE=$WP_TITLE
 WP_ADMIN_USER=$WP_ADMIN_USER
-WP_ADMIN_EMAIL=$WP_ADMIN_EMAIL
+WP_ADMIN_EMAIL=boss@$DOMAIN
 WP_USER=$WP_USER
-WP_USER_EMAIL=$WP_USER_EMAIL
+WP_USER_EMAIL=author@$DOMAIN
 
 # Database configuration
 SQL_DATABASE=$SQL_DATABASE
