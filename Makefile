@@ -23,7 +23,7 @@ all: hosts build up
 
 ## Add domain to /etc/hosts (idempotent — skips if entry exists)
 hosts:
-	@grep -E -q "^127\.0\.0\.1[[:space:]]+$(DOMAIN)" /etc/hosts 2>/dev/null || \
+	@grep -E -q "^127\.0\.0\.1[[:space:]]+$(DOMAIN)([[:space:]]|$$)" /etc/hosts 2>/dev/null || \
 		(echo "$(GREEN)Adding $(DOMAIN) to /etc/hosts...$(NC)" && \
 		echo "127.0.0.1 $(DOMAIN)" | sudo tee -a /etc/hosts > /dev/null)
 
