@@ -26,9 +26,10 @@ else
 fi
 
 # Update nginx config with actual domain name and ports
+# Order matters: FPM_PORT before PORT to avoid partial match
 sed -i "s/DOMAIN_PLACEHOLDER/$DOMAIN/g" /etc/nginx/conf.d/default.conf
-sed -i "s/PORT_PLACEHOLDER/$PORT/g" /etc/nginx/conf.d/default.conf
 sed -i "s/FPM_PORT_PLACEHOLDER/$FPM_PORT/g" /etc/nginx/conf.d/default.conf
+sed -i "s/PORT_PLACEHOLDER/$PORT/g" /etc/nginx/conf.d/default.conf
 
 echo "[NGINX] Starting nginx on port $PORT..."
 exec nginx -g "daemon off;"
