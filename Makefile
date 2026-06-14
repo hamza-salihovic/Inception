@@ -11,29 +11,41 @@ DOMAIN := $(shell grep '^DOMAIN_NAME=' $(DIR)/srcs/.env 2>/dev/null | cut -d= -f
 # Docker compose command (prefer modern plugin)
 DOCKER_COMPOSE := docker compose -f "$(COMPOSE_FILE)"
 
+# Required variables in .env
+REQUIRED_ENV_VARS := DOMAIN_NAME WP_TITLE WP_ADMIN_USER WP_ADMIN_EMAIL WP_USER WP_USER_EMAIL SQL_DATABASE SQL_USER SQL_HOST DATA_DIR
+
+# Required secret files
+REQUIRED_SECRETS := db_root_password.txt db_password.txt credentials.txt wp_user_password.txt
+
 # Colors for output
 GREEN := \033[0;32m
 RED := \033[0;31m
 NC := \033[0m
 
-.PHONY: all build up down stop start restart logs clean fclean re hosts setup check
+.PHONY: all build up down stop start restart logs clean fclean re hosts check
 
 ## Build and start all services
 all: check hosts build up
 
-## Check that .env and secrets exist
+## Validate .env and secrets
 check:
 	@if [ ! -f "$(DIR)/srcs/.env" ]; then \
 		echo "$(RED)ERROR: srcs/.env not found. Run ./setup.sh first.$(NC)"; \
 		exit 1; \
 	fi
-	@for f in db_root_password.txt db_password.txt credentials.txt wp_user_password.txt; do \
+	@for var in $(REQUIRED_ENV_VARS); do \
+		if ! grep -q "^$$var=" "$(DIR)/srcs/.env"; then \
+			echo "$(RED)ERROR: Missing '$$var' in srcs/.env. Run ./setup.sh first.$(NC)"; \
+			exit 1; \
+		fi; \
+	done
+	@for f in $(REQUIRED_SECRETS); do \
 		if [ ! -f "$(DIR)/secrets/$$f" ]; then \
 			echo "$(RED)ERROR: secrets/$$f not found. Run ./setup.sh first.$(NC)"; \
 			exit 1; \
 		fi; \
 	done
-	@echo "$(GREEN)Config and secrets OK.$(NC)"
+	@echo "$(GREEN)Config and secrets verified.$(NC)"
 
 ## Add domain to /etc/hosts (idempotent — skips if strict entry exists)
 hosts:
