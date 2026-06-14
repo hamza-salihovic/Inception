@@ -277,24 +277,6 @@ docker exec mariadb mysql -u root -p$(cat secrets/db_root_password) -e "SHOW DAT
 docker exec mariadb mysql -u root -p$(cat secrets/db_root_password) -e "USE wordpress_db; SHOW TABLES;"
 ```
 
-### Configuration Modification (may be requested during evaluation)
-
-```bash
-# Change NGINX port: edit srcs/requirements/nginx/conf/default.conf
-#   listen 8443 ssl http2;
-# Then edit srcs/docker-compose.yml ports:
-#   ports: "8443:8443"
-# Then rebuild:
-make re
-
-# Change PHP-FPM port: edit srcs/requirements/wordpress/conf/www.conf
-#   listen = 9001;
-# Then edit srcs/requirements/nginx/conf/default.conf
-#   fastcgi_pass wordpress:9001;
-# Then rebuild:
-make re
-```
-
 ### Nuclear Option (start completely fresh)
 
 ```bash
