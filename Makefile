@@ -5,8 +5,8 @@ DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 COMPOSE_FILE := $(DIR)/srcs/docker-compose.yml
 
 # Read variables from .env (falls back to defaults if .env doesn't exist yet)
-DATA_DIR := $(shell grep '^DATA_DIR=' $(DIR)/srcs/.env 2>/dev/null | cut -d= -f2 || echo "/home/hasaliho/data")
-DOMAIN := $(shell grep '^DOMAIN_NAME=' $(DIR)/srcs/.env 2>/dev/null | cut -d= -f2 || echo "hasaliho.42.fr")
+DATA_DIR := $(shell grep '^DATA_DIR=' $(DIR)/srcs/.env 2>/dev/null | cut -d= -f2 || echo "/home/$(shell echo $$USER)/data")
+DOMAIN := $(shell grep '^DOMAIN_NAME=' $(DIR)/srcs/.env 2>/dev/null | cut -d= -f2 || echo "$(shell echo $$USER).42.fr")
 
 # Docker compose command (prefer modern plugin)
 DOCKER_COMPOSE := docker compose -f "$(COMPOSE_FILE)"
