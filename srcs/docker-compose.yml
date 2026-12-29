@@ -61,7 +61,7 @@ services:
     networks:
       - inception
     healthcheck:
-      test: ["CMD-SHELL", "/usr/sbin/php-fpm8.2 -t && test -f /var/www/html/wp-config.php"]
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/${PHP_FPM_PORT:-9000}'"]
       interval: 10s
       timeout: 5s
       retries: 12
