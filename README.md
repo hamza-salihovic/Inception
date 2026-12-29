@@ -236,7 +236,7 @@ docker network ls
 docker network inspect srcs_inception
 
 # Test connectivity between containers
-docker exec -it wordpress ping mariadb
+docker exec wordpress wp db check --allow-root
 ```
 
 ### TLS Verification

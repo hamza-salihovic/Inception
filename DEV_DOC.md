@@ -279,10 +279,10 @@ docker inspect --format='{{.State.Health.Status}}' wordpress
 docker network ls
 
 # Inspect inception network
-docker network inspect inception
+docker network inspect srcs_inception
 
 # Test connectivity between containers
-docker exec -it wordpress ping mariadb
+docker exec wordpress wp db check --allow-root
 ```
 
 ### Volume Issues
@@ -292,7 +292,7 @@ docker exec -it wordpress ping mariadb
 docker volume ls
 
 # Inspect volume
-docker volume inspect inception_mariadb_data
+docker volume inspect srcs_mariadb_data
 
 # Check volume mount points
 docker inspect --format='{{json .Mounts}}' mariadb

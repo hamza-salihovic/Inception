@@ -25,6 +25,8 @@ COPY tools/setup.sh /usr/local/bin/setup.sh
 RUN chmod +x /usr/local/bin/setup.sh \
     && chown -R www-data:www-data /var/www/html /run/php
 
+WORKDIR /var/www/html
+
 EXPOSE 9000
 
 VOLUME ["/var/www/html"]
