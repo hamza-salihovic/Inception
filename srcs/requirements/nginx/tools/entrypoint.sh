@@ -25,9 +25,16 @@ else
     echo "[NGINX] TLS certificates already present."
 fi
 
+# Host as WordPress sees it: the port is only part of it when it is not 443
+SITE_HOST="$DOMAIN"
+if [ "$PORT" != "443" ]; then
+    SITE_HOST="$DOMAIN:$PORT"
+fi
+
 # Update nginx config with actual domain name and ports
 # Order matters: FPM_PORT before PORT to avoid partial match
 sed -i "s/DOMAIN_PLACEHOLDER/$DOMAIN/g" /etc/nginx/conf.d/default.conf
+sed -i "s/SITE_HOST_PLACEHOLDER/$SITE_HOST/g" /etc/nginx/conf.d/default.conf
 sed -i "s/FPM_PORT_PLACEHOLDER/$FPM_PORT/g" /etc/nginx/conf.d/default.conf
 sed -i "s/PORT_PLACEHOLDER/$PORT/g" /etc/nginx/conf.d/default.conf
 

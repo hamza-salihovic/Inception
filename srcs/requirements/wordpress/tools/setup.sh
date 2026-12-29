@@ -14,6 +14,12 @@ if [ "$MARIADB_PORT" != "3306" ]; then
     DB_HOST="$SQL_HOST:$MARIADB_PORT"
 fi
 
+# Build site URL (the port is only part of it when it is not the HTTPS default)
+SITE_URL="https://$DOMAIN"
+if [ "${NGINX_PORT:-443}" != "443" ]; then
+    SITE_URL="$SITE_URL:$NGINX_PORT"
+fi
+
 # Read secrets
 DB_PASS=$(cat /run/secrets/db_password)
 WP_ADMIN_PASS=$(cat /run/secrets/credentials)
@@ -44,6 +50,11 @@ if [ ! -f "$WP_DIR/wp-config.php" ]; then
         --allow-root
 fi
 
+# Update DB_HOST in wp-config.php if it already exists
+if [ -f "$WP_DIR/wp-config.php" ]; then
+    sed -i "s/define( *'DB_HOST'.*/define( 'DB_HOST', '$DB_HOST' );/" "$WP_DIR/wp-config.php"
+fi
+
 # Wait for MariaDB to be ready
 echo "[WordPress] Waiting for MariaDB..."
 for i in $(seq 1 60); do
@@ -63,7 +74,7 @@ if ! wp core is-installed --path="$WP_DIR" --allow-root 2>/dev/null; then
     echo "[WordPress] Installing WordPress..."
     wp core install \
         --path="$WP_DIR" \
-        --url="https://$DOMAIN" \
+        --url="$SITE_URL" \
         --title="${WP_TITLE:-Inception}" \
         --admin_user="${WP_ADMIN_USER:-wp_boss}" \
         --admin_password="$WP_ADMIN_PASS" \
@@ -91,14 +102,13 @@ else
     echo "[WordPress] WordPress is already installed."
 fi
 
+# Keep the site URL in line with srcs/.env (the port may have been changed)
+wp option update home "$SITE_URL" --path="$WP_DIR" --allow-root
+wp option update siteurl "$SITE_URL" --path="$WP_DIR" --allow-root
+
 # PHP-FPM port
 FPM_PORT=${PHP_FPM_PORT:-9000}
 sed -i "s/listen = 9000/listen = $FPM_PORT/g" /etc/php/8.2/fpm/pool.d/www.conf
-
-# Update DB_HOST in wp-config.php if it already exists
-if [ -f "$WP_DIR/wp-config.php" ]; then
-    sed -i "s/define( *'DB_HOST'.*/define( 'DB_HOST', '$DB_HOST' );/" "$WP_DIR/wp-config.php"
-fi
 
 # Set correct permissions
 find "$WP_DIR" -type d -exec chmod 755 {} \; 2>/dev/null || true
