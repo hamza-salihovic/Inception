@@ -68,7 +68,7 @@ Inception/
 
 1. **Clone the repository:**
    ```bash
-   git clone <repository-url> inception
+   git clone https://github.com/hamza-salihovic/Inception.git inception
    cd inception
    ```
 
@@ -83,8 +83,10 @@ Inception/
    make
    ```
 
+   `make` also adds the domain to `/etc/hosts` if it is missing (asks for sudo).
+
 4. **Access the site:**
-   Open `https://hasaliho.42.fr` in your browser (accept the self-signed cert warning)
+   Open `https://<your-login>.42.fr` in your browser and accept the self-signed certificate warning. The setup script builds the domain from your username. The examples below use `hasaliho.42.fr`.
 
 ### Port Configuration
 
@@ -114,14 +116,6 @@ make re
 curl -k https://hasaliho.42.fr:8443
 ```
 
-5. **Add domain to /etc/hosts:**
-   ```bash
-   echo "127.0.0.1 hasaliho.42.fr" | sudo tee -a /etc/hosts
-   ```
-
-6. **Access the site:**
-   Open https://hasaliho.42.fr in your browser
-
 ### Management Commands
 
 | Command | Description |
@@ -135,8 +129,8 @@ curl -k https://hasaliho.42.fr:8443
 | `make restart` | Restart all services |
 | `make logs` | View service logs |
 | `make clean` | Stop services and remove volumes |
-| `make fclean` | Full cleanup including Docker cache |
-| `make re` | Rebuild everything from scratch |
+| `make fclean` | Full cleanup. **Also prunes every unused Docker image and volume on the machine**, not only this project's |
+| `make re` | `make fclean`, then `make` |
 
 ## Design Choices
 
@@ -156,10 +150,10 @@ Docker containers share the host OS kernel, making them significantly more effic
 
 | Aspect | Secrets | Environment Variables |
 |--------|---------|----------------------|
-| Security | Encrypted at rest | Plain text in process |
+| Security | Mounted as files in `/run/secrets` | Plain text in the process environment |
 | Visibility | Not shown in `docker inspect` | Visible in `docker inspect` |
 | Use Case | Passwords, API keys | Configuration, non-sensitive data |
-| Management | Docker secrets API | Shell environment |
+| Management | Files kept out of git, declared in Compose | Shell environment or `.env` |
 
 We use Docker secrets for all sensitive data (passwords) and environment variables for configuration (domain names, usernames).
 
@@ -204,19 +198,6 @@ AI tools were used for:
 
 ## Useful Commands
 
-### Project Management
-
-```bash
-make                    # Build and start everything
-make build              # Build Docker images only
-make up                 # Start containers
-make down               # Stop and remove containers
-make restart            # Restart all services
-make logs               # View all service logs
-make clean              # Stop and remove containers + volumes
-make re                 # Full rebuild from scratch
-```
-
 ### Container Inspection
 
 ```bash
@@ -240,7 +221,7 @@ docker exec -it mariadb sh
 # List volumes
 docker volume ls
 
-# Inspect volume (verify /home/login/data path)
+# Inspect volume (verify /home/<your-login>/data path)
 docker volume inspect srcs_mariadb_data
 docker volume inspect srcs_wordpress_data
 ```
@@ -288,25 +269,14 @@ docker exec wordpress wp option update blogdescription "New Description" --allow
 
 ```bash
 # Access MariaDB as root
-docker exec -it mariadb mysql -u root -p$(cat secrets/db_root_password)
+docker exec -it mariadb mysql -u root -p$(cat secrets/db_root_password.txt)
 
 # Access MariaDB as WordPress user
-docker exec -it mariadb mysql -u wp_user -p$(cat secrets/db_password) wordpress_db
+docker exec -it mariadb mysql -u wp_user -p$(cat secrets/db_password.txt) wordpress_db
 
 # List databases
-docker exec mariadb mysql -u root -p$(cat secrets/db_root_password) -e "SHOW DATABASES;"
+docker exec mariadb mysql -u root -p$(cat secrets/db_root_password.txt) -e "SHOW DATABASES;"
 
 # List WordPress tables
-docker exec mariadb mysql -u root -p$(cat secrets/db_root_password) -e "USE wordpress_db; SHOW TABLES;"
-```
-
-### Nuclear Option (start completely fresh)
-
-```bash
-docker stop $(docker ps -qa)
-docker rm $(docker ps -qa)
-docker rmi -f $(docker images -qa)
-docker volume rm $(docker volume ls -q)
-docker network rm $(docker network ls -q) 2>/dev/null
-make
+docker exec mariadb mysql -u root -p$(cat secrets/db_root_password.txt) -e "USE wordpress_db; SHOW TABLES;"
 ```
