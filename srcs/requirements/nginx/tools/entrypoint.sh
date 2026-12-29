@@ -2,6 +2,8 @@
 set -e
 
 DOMAIN=${DOMAIN_NAME:-localhost}
+PORT=${NGINX_PORT:-443}
+FPM_PORT=${PHP_FPM_PORT:-9000}
 
 CERT_DIR=/etc/nginx/ssl
 CERT_FILE="$CERT_DIR/$DOMAIN.crt"
@@ -9,21 +11,25 @@ KEY_FILE="$CERT_DIR/$DOMAIN.key"
 
 mkdir -p "$CERT_DIR"
 
+# Generate self-signed TLS certificate if not present
 if [ ! -f "$CERT_FILE" ] || [ ! -f "$KEY_FILE" ]; then
-  echo "[nginx] Generating self-signed TLS certificate for $DOMAIN ..."
-  openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -subj "/C=FR/ST=IDF/L=Paris/O=42School/OU=Inception/CN=$DOMAIN" \
-    -keyout "$KEY_FILE" \
-    -out "$CERT_FILE"
-  chmod 600 "$KEY_FILE" "$CERT_FILE"
+    echo "[NGINX] Generating self-signed TLS certificate for $DOMAIN..."
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+        -subj "/C=FR/ST=IDF/L=Paris/O=42School/OU=Inception/CN=$DOMAIN" \
+        -keyout "$KEY_FILE" \
+        -out "$CERT_FILE" \
+        2>/dev/null
+    chmod 600 "$KEY_FILE" "$CERT_FILE"
+    echo "[NGINX] TLS certificate generated successfully."
 else
-  echo "[nginx] TLS certs already present."
+    echo "[NGINX] TLS certificates already present."
 fi
 
-# Replace ${DOMAIN_NAME} placeholder in the site config if present at runtime
-if [ -f /etc/nginx/conf.d/default.conf ]; then
-  sed -i "s|\${DOMAIN_NAME}|$DOMAIN|g" /etc/nginx/conf.d/default.conf || true
-fi
+# Update nginx config with actual domain name and ports
+# Order matters: FPM_PORT before PORT to avoid partial match
+sed -i "s/DOMAIN_PLACEHOLDER/$DOMAIN/g" /etc/nginx/conf.d/default.conf
+sed -i "s/FPM_PORT_PLACEHOLDER/$FPM_PORT/g" /etc/nginx/conf.d/default.conf
+sed -i "s/PORT_PLACEHOLDER/$PORT/g" /etc/nginx/conf.d/default.conf
 
-echo "[nginx] Starting nginx..."
+echo "[NGINX] Starting nginx on port $PORT..."
 exec nginx -g "daemon off;"

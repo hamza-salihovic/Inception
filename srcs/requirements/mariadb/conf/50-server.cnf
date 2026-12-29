@@ -1,12 +1,15 @@
-# MariaDB server config for container
 [mysqld]
-bind-address=0.0.0.0
-port=3306
-datadir=/var/lib/mysql
-socket=/run/mysqld/mysqld.sock
+bind-address    = 0.0.0.0
+port            = 3306
+datadir         = /var/lib/mysql
+socket          = /run/mysqld/mysqld.sock
 
-# Security & performance for containerized DB
-max_connections=200
-innodb_buffer_pool_size=128M
-innodb_log_file_size=32M
+# Performance tuning
+max_connections     = 100
+innodb_buffer_pool_size = 256M
+innodb_log_file_size    = 48M
 skip-name-resolve
+
+# Character set
+character-set-server  = utf8mb4
+collation-server      = utf8mb4_unicode_ci

@@ -1,93 +1,112 @@
 #!/bin/sh
 set -e
 
-# WordPress container entrypoint / setup script
-# - Downloads WordPress if missing
-# - Generates wp-config.php using env + secrets
-# - Installs WP core + creates admin + secondary user
-# - Then starts php-fpm
-
 WP_DIR=/var/www/html
 DOMAIN=${DOMAIN_NAME:-localhost}
 SQL_DATABASE=${SQL_DATABASE:-wordpress_db}
-SQL_USER=${SQL_USER:-wp_db_user}
+SQL_USER=${SQL_USER:-wp_user}
 SQL_HOST=${SQL_HOST:-mariadb}
+MARIADB_PORT=${MARIADB_PORT:-3306}
 
-# Read secrets if mounted (Docker secrets or volume)
-if [ -f /run/secrets/db_password ]; then
-  DB_PASS=$(cat /run/secrets/db_password)
-elif [ -n "$SQL_PASSWORD" ]; then
-  DB_PASS=$SQL_PASSWORD
-else
-  DB_PASS=wpuserpass
+# Build DB host with port (WordPress supports host:port format)
+DB_HOST="$SQL_HOST"
+if [ "$MARIADB_PORT" != "3306" ]; then
+    DB_HOST="$SQL_HOST:$MARIADB_PORT"
 fi
 
-if [ -f /run/secrets/wp_admin_password ]; then
-  WP_ADMIN_PASS=$(cat /run/secrets/wp_admin_password)
-elif [ -n "$WP_ADMIN_PASSWORD" ]; then
-  WP_ADMIN_PASS=$WP_ADMIN_PASSWORD
-else
-  WP_ADMIN_PASS=adminpass
-fi
+# Read secrets
+DB_PASS=$(cat /run/secrets/db_password)
+WP_ADMIN_PASS=$(cat /run/secrets/credentials)
+WP_USER_PASS=$(cat /run/secrets/wp_user_password)
 
-if [ -f /run/secrets/wp_user_password ]; then
-  WP_USER_PASS=$(cat /run/secrets/wp_user_password)
-elif [ -n "$WP_USER_PASSWORD" ]; then
-  WP_USER_PASS=$WP_USER_PASSWORD
-else
-  WP_USER_PASS=userpass
-fi
+echo "[WordPress] Setting up..."
 
-echo "[wordpress] Ensuring ownership..."
+# Ensure correct ownership
 chown -R www-data:www-data "$WP_DIR"
 
-if [ ! -f "$WP_DIR/wp-config.php" ]; then
-  echo "[wordpress] Downloading WordPress..."
-  wp core download --path="$WP_DIR" --allow-root
-
-  echo "[wordpress] Creating wp-config.php..."
-  wp config create \
-    --path="$WP_DIR" \
-    --dbname="$SQL_DATABASE" \
-    --dbuser="$SQL_USER" \
-    --dbpass="$DB_PASS" \
-    --dbhost="$SQL_HOST" \
-    --dbcharset="utf8mb4" \
-    --allow-root
-
-  echo "[wordpress] Installing WordPress core..."
-  wp core install \
-    --path="$WP_DIR" \
-    --url="https://$DOMAIN" \
-    --title="${WP_TITLE:-Inception}" \
-    --admin_user="${WP_ADMIN_USER:-wp_supervisor}" \
-    --admin_password="$WP_ADMIN_PASS" \
-    --admin_email="${WP_ADMIN_EMAIL:-admin@$DOMAIN}" \
-    --skip-email \
-    --allow-root
-
-  if [ -n "${WP_USER}" ]; then
-    echo "[wordpress] Creating secondary user ${WP_USER}..."
-    wp user create \
-      "${WP_USER}" \
-      "${WP_USER_EMAIL:-user@$DOMAIN}" \
-      --role=author \
-      --user_pass="$WP_USER_PASS" \
-      --allow-root \
-      --path="$WP_DIR" || true
-  fi
-
-  echo "[wordpress] Basic hardening and settings..."
-  wp option update blogdescription "Born to code - 42 Inception" --allow-root --path="$WP_DIR" || true
-
-  # Set correct file permissions
-  find "$WP_DIR" -type d -exec chmod 755 {} \;
-  find "$WP_DIR" -type f -exec chmod 644 {} \;
-  chown -R www-data:www-data "$WP_DIR"
-else
-  echo "[wordpress] wp-config.php exists, skipping fresh install."
+# Download WordPress if not present
+if [ ! -f "$WP_DIR/wp-includes/version.php" ]; then
+    echo "[WordPress] Downloading WordPress core..."
+    wp core download --path="$WP_DIR" --allow-root
 fi
 
-echo "[wordpress] Starting php-fpm..."
+# Create wp-config.php if not present
+if [ ! -f "$WP_DIR/wp-config.php" ]; then
+    echo "[WordPress] Creating wp-config.php..."
+    wp config create \
+        --path="$WP_DIR" \
+        --dbname="$SQL_DATABASE" \
+        --dbuser="$SQL_USER" \
+        --dbpass="$DB_PASS" \
+        --dbhost="$DB_HOST" \
+        --dbcharset="utf8mb4" \
+        --skip-check \
+        --allow-root
+fi
+
+# Wait for MariaDB to be ready
+echo "[WordPress] Waiting for MariaDB..."
+for i in $(seq 1 60); do
+    if wp db check --path="$WP_DIR" --allow-root > /dev/null 2>&1; then
+        echo "[WordPress] Database connection established."
+        break
+    fi
+    if [ "$i" -eq 60 ]; then
+        echo "[WordPress] ERROR: Could not connect to database after 60 attempts."
+        exit 1
+    fi
+    sleep 2
+done
+
+# Install WordPress if not already installed
+if ! wp core is-installed --path="$WP_DIR" --allow-root 2>/dev/null; then
+    echo "[WordPress] Installing WordPress..."
+    wp core install \
+        --path="$WP_DIR" \
+        --url="https://$DOMAIN" \
+        --title="${WP_TITLE:-Inception}" \
+        --admin_user="${WP_ADMIN_USER:-wp_boss}" \
+        --admin_password="$WP_ADMIN_PASS" \
+        --admin_email="${WP_ADMIN_EMAIL:-admin@$DOMAIN}" \
+        --skip-email \
+        --allow-root
+
+    # Create secondary user
+    echo "[WordPress] Creating secondary user..."
+    wp user create \
+        "${WP_USER:-wp_author}" \
+        "${WP_USER_EMAIL:-author@$DOMAIN}" \
+        --role=author \
+        --user_pass="$WP_USER_PASS" \
+        --path="$WP_DIR" \
+        --allow-root
+
+    # Update site description
+    wp option update blogdescription "Born to code - 42 Inception" \
+        --path="$WP_DIR" \
+        --allow-root
+
+    echo "[WordPress] Installation complete!"
+else
+    echo "[WordPress] WordPress is already installed."
+fi
+
+# PHP-FPM port
+FPM_PORT=${PHP_FPM_PORT:-9000}
+sed -i "s/listen = 9000/listen = $FPM_PORT/g" /etc/php/8.2/fpm/pool.d/www.conf
+
+# Update DB_HOST in wp-config.php if it already exists
+if [ -f "$WP_DIR/wp-config.php" ]; then
+    sed -i "s/define( *'DB_HOST'.*/define( 'DB_HOST', '$DB_HOST' );/" "$WP_DIR/wp-config.php"
+fi
+
+# Set correct permissions
+find "$WP_DIR" -type d -exec chmod 755 {} \; 2>/dev/null || true
+find "$WP_DIR" -type f -exec chmod 644 {} \; 2>/dev/null || true
+chown -R www-data:www-data "$WP_DIR" 2>/dev/null || true
+
+# Ensure PHP run directory exists
 mkdir -p /run/php
-exec php-fpm7.4 -F
+
+echo "[WordPress] Starting php-fpm..."
+exec php-fpm8.2 -F

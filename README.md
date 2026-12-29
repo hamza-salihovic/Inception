@@ -1,0 +1,282 @@
+*This project has been created as part of the 42 curriculum by hasaliho.*
+
+# Inception
+
+A system administration project that sets up a small infrastructure using Docker containers. The project implements a WordPress website with NGINX as a reverse proxy and MariaDB as the database, all running in separate Docker containers orchestrated by Docker Compose.
+
+## Description
+
+This project demonstrates containerization concepts by creating a multi-service architecture where each service runs in its own isolated container. The setup includes:
+
+- **NGINX**: Web server configured as a reverse proxy with TLS/SSL encryption (port 443 only)
+- **WordPress**: Content management system running with PHP-FPM
+- **MariaDB**: Database server for WordPress data persistence
+
+The architecture follows Docker best practices with:
+- Named volumes for data persistence
+- Docker networks for inter-container communication
+- Docker secrets for secure credential management
+- Health checks for service availability monitoring
+- Automatic restart policies for fault tolerance
+
+## Project Structure
+
+```
+Inception/
+├── Makefile                    # Build and management commands
+├── README.md                   # Project documentation
+├── USER_DOC.md                 # End-user documentation
+├── DEV_DOC.md                  # Developer documentation
+├── secrets/                    # Docker secrets (not committed to git)
+│   ├── credentials.txt         # WordPress admin password
+│   ├── db_password.txt         # Database user password
+│   ├── db_root_password.txt    # Database root password
+│   └── wp_user_password.txt    # WordPress user password
+└── srcs/
+    ├── .env                    # Environment variables
+    ├── docker-compose.yml      # Service orchestration
+    └── requirements/
+        ├── mariadb/            # Database service
+        │   ├── Dockerfile
+        │   ├── conf/
+        │   │   └── 50-server.cnf
+        │   └── tools/
+        │       └── setup.sh
+        ├── nginx/              # Web server service
+        │   ├── Dockerfile
+        │   ├── conf/
+        │   │   └── default.conf
+        │   └── tools/
+        │       └── entrypoint.sh
+        └── wordpress/          # CMS service
+            ├── Dockerfile
+            ├── conf/
+            │   └── www.conf
+            └── tools/
+                └── setup.sh
+```
+
+## Instructions
+
+### Prerequisites
+
+- Docker Engine installed
+- Docker Compose plugin installed
+- User added to the `docker` group
+
+### Quick Start
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/hamza-salihovic/Inception.git inception
+   cd inception
+   ```
+
+2. **Run setup wizard:**
+   ```bash
+   ./setup.sh
+   ```
+   This creates `srcs/.env` and the `secrets/` directory with your passwords.
+
+3. **Build and start:**
+   ```bash
+   make
+   ```
+
+   `make` also adds the domain to `/etc/hosts` if it is missing (asks for sudo).
+
+4. **Access the site:**
+   Open `https://<your-login>.42.fr` in your browser and accept the self-signed certificate warning. The setup script builds the domain from your username. The examples below use `hasaliho.42.fr`.
+
+### Port Configuration
+
+All ports are configured in `srcs/.env`:
+
+```bash
+NGINX_PORT=443        # HTTPS port (exposed to host)
+PHP_FPM_PORT=9000     # PHP-FPM port (internal, used by NGINX)
+MARIADB_PORT=3306     # MariaDB port (internal, used by WordPress)
+```
+
+**To change a port:**
+
+1. Edit `srcs/.env` and change the port value
+2. Rebuild: `make re`
+3. Verify the service works on the new port
+
+Example — change NGINX to port 8443:
+```bash
+# Edit srcs/.env
+NGINX_PORT=8443
+
+# Rebuild
+make re
+
+# Verify
+curl -k https://hasaliho.42.fr:8443
+```
+
+### Management Commands
+
+| Command | Description |
+|---------|-------------|
+| `make` | Build and start all services |
+| `make build` | Build Docker images |
+| `make up` | Start all services |
+| `make down` | Stop and remove containers |
+| `make stop` | Stop services |
+| `make start` | Start stopped services |
+| `make restart` | Restart all services |
+| `make logs` | View service logs |
+| `make clean` | Stop services and remove volumes |
+| `make fclean` | Full cleanup. **Also prunes every unused Docker image and volume on the machine**, not only this project's |
+| `make re` | `make fclean`, then `make` |
+
+## Design Choices
+
+### Virtual Machines vs Docker
+
+| Aspect | Virtual Machines | Docker |
+|--------|-----------------|--------|
+| Resource Usage | Heavy (full OS) | Lightweight (shared kernel) |
+| Startup Time | Minutes | Seconds |
+| Isolation | Complete | Process-level |
+| Portability | Limited | Highly portable |
+| Overhead | High | Minimal |
+
+Docker containers share the host OS kernel, making them significantly more efficient than VMs for this use case.
+
+### Secrets vs Environment Variables
+
+| Aspect | Secrets | Environment Variables |
+|--------|---------|----------------------|
+| Security | Mounted as files in `/run/secrets` | Plain text in the process environment |
+| Visibility | Not shown in `docker inspect` | Visible in `docker inspect` |
+| Use Case | Passwords, API keys | Configuration, non-sensitive data |
+| Management | Files kept out of git, declared in Compose | Shell environment or `.env` |
+
+We use Docker secrets for all sensitive data (passwords) and environment variables for configuration (domain names, usernames).
+
+### Docker Network vs Host Network
+
+| Aspect | Docker Network | Host Network |
+|--------|---------------|--------------|
+| Isolation | Container-level | None |
+| Port Management | Explicit mapping | Shares host ports |
+| Security | Better | Reduced |
+| DNS Resolution | Built-in | Manual |
+
+We use a custom bridge network (`inception`) for inter-container communication, providing isolation while allowing services to communicate by name.
+
+### Docker Volumes vs Bind Mounts
+
+| Aspect | Docker Volumes | Bind Mounts |
+|--------|---------------|-------------|
+| Management | Docker-managed | Host-managed |
+| Portability | High | Low |
+| Backup | Easy | Manual |
+| Performance | Optimized | Host-dependent |
+
+We use named volumes with driver options to store data at specific host paths (`/home/hasaliho/data/`), combining the management benefits of Docker volumes with the accessibility of bind mounts.
+
+## Resources
+
+- [Docker Documentation](https://docs.docker.com/)
+- [Docker Compose Documentation](https://docs.docker.com/compose/)
+- [NGINX Documentation](https://nginx.org/en/docs/)
+- [WordPress Documentation](https://wordpress.org/documentation/)
+- [MariaDB Documentation](https://mariadb.com/kb/en/)
+- [Docker Security Best Practices](https://docs.docker.com/develop/security-best-practices/)
+
+### AI Usage
+
+AI tools were used for:
+- Generating boilerplate configuration files
+- Suggesting Docker best practices
+- Debugging container networking issues
+- Optimizing Dockerfile layer caching
+
+## Useful Commands
+
+### Container Inspection
+
+```bash
+# List running containers
+docker compose -f srcs/docker-compose.yml ps
+
+# View logs for a specific service
+docker logs nginx
+docker logs wordpress
+docker logs mariadb
+
+# Enter a container
+docker exec -it nginx sh
+docker exec -it wordpress sh
+docker exec -it mariadb sh
+```
+
+### Volumes
+
+```bash
+# List volumes
+docker volume ls
+
+# Inspect volume (verify /home/<your-login>/data path)
+docker volume inspect srcs_mariadb_data
+docker volume inspect srcs_wordpress_data
+```
+
+### Network
+
+```bash
+# List networks
+docker network ls
+
+# Inspect the inception network
+docker network inspect srcs_inception
+
+# Test connectivity between containers
+docker exec -it wordpress ping mariadb
+```
+
+### TLS Verification
+
+```bash
+# Check TLS protocol version
+echo | openssl s_client -connect localhost:443 2>/dev/null | grep "Protocol"
+
+# View certificate details
+echo | openssl s_client -connect localhost:443 2>/dev/null | openssl x509 -text -noout | head -20
+```
+
+### WordPress
+
+```bash
+# List WordPress users
+docker exec wordpress wp user list --allow-root
+
+# Check if WordPress is installed
+docker exec wordpress wp core is-installed --allow-root
+
+# Update site title
+docker exec wordpress wp option update blogname "New Title" --allow-root
+
+# Update site description
+docker exec wordpress wp option update blogdescription "New Description" --allow-root
+```
+
+### MariaDB
+
+```bash
+# Access MariaDB as root
+docker exec -it mariadb mysql -u root -p$(cat secrets/db_root_password.txt)
+
+# Access MariaDB as WordPress user
+docker exec -it mariadb mysql -u wp_user -p$(cat secrets/db_password.txt) wordpress_db
+
+# List databases
+docker exec mariadb mysql -u root -p$(cat secrets/db_root_password.txt) -e "SHOW DATABASES;"
+
+# List WordPress tables
+docker exec mariadb mysql -u root -p$(cat secrets/db_root_password.txt) -e "USE wordpress_db; SHOW TABLES;"
+```

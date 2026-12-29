@@ -1,81 +1,76 @@
 #!/bin/sh
 set -e
 
-# This script runs on container start.
-# It ensures the database and users are created on first run using secrets from mounted files.
+# Read secrets
+DB_ROOT_PASS=$(cat /run/secrets/db_root_password)
+DB_USER_PASS=$(cat /run/secrets/db_password)
 
-DB_ROOT_PASS_FILE="/run/secrets/db_root_password"
-DB_USER_PASS_FILE="/run/secrets/db_password"
-
-if [ -f "$DB_ROOT_PASS_FILE" ]; then
-  DB_ROOT_PASS=$(cat "$DB_ROOT_PASS_FILE")
-else
-  # Fallback for development (should not happen in proper compose)
-  DB_ROOT_PASS=${MYSQL_ROOT_PASSWORD:-root}
-fi
-
-if [ -f "$DB_USER_PASS_FILE" ]; then
-  DB_USER_PASS=$(cat "$DB_USER_PASS_FILE")
-else
-  DB_USER_PASS=${MYSQL_PASSWORD:-wpuser}
-fi
-
+# Environment variables with defaults
 SQL_DATABASE=${SQL_DATABASE:-wordpress_db}
-SQL_USER=${SQL_USER:-wp_db_user}
+SQL_USER=${SQL_USER:-wp_user}
+MARIADB_PORT=${MARIADB_PORT:-3306}
 
+# MariaDB port
+sed -i "s/port            = 3306/port            = $MARIADB_PORT/g" /etc/mysql/mariadb.conf.d/50-server.cnf
+
+echo "[MariaDB] Initializing..."
+
+# Initialize database if needed
 if [ ! -d "/var/lib/mysql/mysql" ]; then
-  echo "[MariaDB] Initializing data directory..."
-  mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db > /dev/null
-
-  # Start temporary server for initialization
-  echo "[MariaDB] Starting temporary server for setup..."
-  mysqld --user=mysql --skip-networking --socket=/tmp/mysql.sock &
-  pid="$!"
-
-  # Wait for server
-  for i in $(seq 1 30); do
-    if mysqladmin --socket=/tmp/mysql.sock ping --silent; then
-      break
-    fi
-    sleep 1
-  done
-
-  echo "[MariaDB] Setting root password and creating database/user..."
-  mysql --socket=/tmp/mysql.sock <<-EOSQL
-    -- Remove anonymous users
-    DELETE FROM mysql.user WHERE User='';
-    -- Disallow root login remotely
-    DELETE FROM mysql.user WHERE User='root' AND Host NOT IN ('localhost', '127.0.0.1', '::1');
-    -- Drop test database
-    DROP DATABASE IF EXISTS test;
-    DELETE FROM mysql.db WHERE Db='test' OR Db='test\\_%';
-
-    -- Set root password
-    ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASS}';
-    FLUSH PRIVILEGES;
-
-    -- Create database
-    CREATE DATABASE IF NOT EXISTS \`${SQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
-    -- Create application user
-    CREATE USER IF NOT EXISTS '${SQL_USER}'@'%' IDENTIFIED BY '${DB_USER_PASS}';
-    GRANT ALL PRIVILEGES ON \`${SQL_DATABASE}\`.* TO '${SQL_USER}'@'%';
-
-    FLUSH PRIVILEGES;
-EOSQL
-
-  # Stop temp server
-  if kill -s TERM "$pid" 2>/dev/null; then
-    wait "$pid" 2>/dev/null || true
-  fi
-  echo "[MariaDB] Database initialization complete."
-else
-  echo "[MariaDB] Data directory already present, skipping init."
+    echo "[MariaDB] First run - initializing data directory..."
+    mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db > /dev/null 2>&1
 fi
 
-# Make runtime dir if needed
+# Ensure run directory exists
 mkdir -p /run/mysqld
 chown mysql:mysql /run/mysqld
 
-echo "[MariaDB] Starting MariaDB server..."
+# Start temporary server for setup
+echo "[MariaDB] Starting temporary server for configuration..."
+mysqld --user=mysql --skip-networking --socket=/run/mysqld/mysqld.sock &
+MYSQLD_PID=$!
+
+# Wait for server to be ready
+for i in $(seq 1 30); do
+    if mysqladmin --socket=/run/mysqld/mysqld.sock ping --silent 2>/dev/null; then
+        break
+    fi
+    sleep 1
+done
+
+# Try to connect with root password first (handles reboot case where password was already set)
+echo "[MariaDB] Configuring database and users..."
+if mysql --socket=/run/mysqld/mysqld.sock -u root -p"${DB_ROOT_PASS}" -e "SELECT 1" > /dev/null 2>&1; then
+    echo "[MariaDB] Root password already set, using it..."
+    MYSQL_CMD="mysql --socket=/run/mysqld/mysqld.sock -u root -p${DB_ROOT_PASS}"
+else
+    echo "[MariaDB] Setting root password for first time..."
+    mysql --socket=/run/mysqld/mysqld.sock -u root <<-EOSQL
+        ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASS}';
+        FLUSH PRIVILEGES;
+EOSQL
+    MYSQL_CMD="mysql --socket=/run/mysqld/mysqld.sock -u root -p${DB_ROOT_PASS}"
+fi
+
+# Configure database and users
+$MYSQL_CMD <<-EOSQL
+    CREATE DATABASE IF NOT EXISTS \`${SQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    
+    CREATE USER IF NOT EXISTS '${SQL_USER}'@'%' IDENTIFIED BY '${DB_USER_PASS}';
+    ALTER USER '${SQL_USER}'@'%' IDENTIFIED BY '${DB_USER_PASS}';
+    GRANT ALL PRIVILEGES ON \`${SQL_DATABASE}\`.* TO '${SQL_USER}'@'%';
+    
+    DELETE FROM mysql.user WHERE User='';
+    DROP DATABASE IF EXISTS test;
+    DELETE FROM mysql.db WHERE Db='test' OR Db='test\\_%';
+    
+    FLUSH PRIVILEGES;
+EOSQL
+
+# Stop temporary server
+echo "[MariaDB] Stopping temporary server..."
+kill $MYSQLD_PID
+wait $MYSQLD_PID 2>/dev/null || true
+
+echo "[MariaDB] Starting production server..."
 exec mysqld --user=mysql

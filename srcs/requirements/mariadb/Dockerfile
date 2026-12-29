@@ -1,24 +1,19 @@
-FROM debian:bullseye
+FROM debian:bookworm
 
 RUN apt-get update && apt-get install -y \
     mariadb-server \
     mariadb-client \
-    dumb-init \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /run/mysqld /var/lib/mysql \
     && chown -R mysql:mysql /run/mysqld /var/lib/mysql
 
-COPY conf/ /etc/mysql/mariadb.conf.d/
-COPY tools/ /docker-entrypoint-initdb.d/
+COPY conf/50-server.cnf /etc/mysql/mariadb.conf.d/50-server.cnf
+COPY tools/setup.sh /usr/local/bin/setup.sh
 
-RUN chmod +x /docker-entrypoint-initdb.d/*.sh
+RUN chmod +x /usr/local/bin/setup.sh
 
 EXPOSE 3306
 
 VOLUME ["/var/lib/mysql"]
 
-HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
-  CMD mysqladmin ping -h 127.0.0.1 --silent || exit 1
-
-ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["mysqld", "--user=mysql", "--console"]
+ENTRYPOINT ["/usr/local/bin/setup.sh"]
